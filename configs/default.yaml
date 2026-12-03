@@ -1,0 +1,71 @@
+# Default configuration for the cmr pipeline.
+seed: 42
+
+preprocess:
+  target_spacing_xy_mm: 1.25
+  target_size: 256
+  clip_percentiles: [0.5, 99.5]
+  val_fraction: 0.2
+
+model:
+  architecture: unet
+  in_channels: 1
+  num_classes: 4
+  init_features: 32
+  target_size: [256, 256]
+  pixel_mm: 1.25
+
+train:
+  epochs: 60
+  batch_size: 32
+  optimizer: adamw      # adamw | adam (adam ignores weight_decay)
+  scheduler: cosine     # cosine (with warmup) | constant
+  lr: 1.0e-3
+  warmup_epochs: 5
+  weight_decay: 1.0e-4
+  eta_min: 1.0e-6
+  ce_weight: 1.0
+  dice_weight: 1.0
+  use_augment: true
+  augment_prob: 0.5
+  rotate_angle: 15
+  scale_range: [0.9, 1.1]
+  slice_context: 1          # Number of adjacent slices per input sample (1 or 3).
+  translate_frac: 0.0       # Maximum normalized shift fraction for random translation.
+  intensity_aug: false      # Enable random scale, shift, and gamma intensity jitter.
+  oversample_small: false   # Oversample training slices with small foreground classes.
+  dice_mode: batch          # Soft Dice reduction mode (batch, sample, or hybrid).
+  ce_mode: standard         # Cross-entropy mode (standard, topk, or focal).
+  topk_frac: 0.2            # Fraction of hardest pixels used in topk cross-entropy.
+  focal_gamma: 2.0          # Focusing exponent used in focal cross-entropy.
+  tversky_beta: 0.5         # False-negative weight in soft Tversky (0.5 equals Dice).
+  class_weights: null       # Optional 4-class weights for [BG, RV, MYO, LV] or null.
+  extra_sources: []         # Extra training sources (path, fraction, exclude_vendors, include_vendors, weight).
+
+infer:
+  batch_size: 8
+  default_checkpoint: unet2d-20261028.pt
+
+aha:
+  thickness_stat: mean   # mean | median: statistic of the Laplace thickness inside one AHA segment (wall thickening always uses the mean)
+  min_lv_area_mm2: 25.0
+  min_myo_area_mm2: 25.0
+  min_myo_enclosure_ratio: 0.80
+  rvip_max_contact_distance_mm: 3.0
+  rvip_min_confidence: 0.60
+  rvip_max_inter_slice_angle_jump_deg: 35.0
+  rvip_smoothing_radius: 1
+  apical_max: 0.3333333333333333
+  mid_max: 0.6666666666666666
+  min_segment_samples: 3
+  laplace_step_mm: 0.1
+  laplace_max_length_mm: 50.0
+
+disease:
+  outer_folds: 5
+  inner_folds: 3
+  default_classifier: disease-classifier.joblib
+
+evaluate:
+  split: testing
+  n_figure_patients: 3

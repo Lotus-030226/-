@@ -1,0 +1,48 @@
+# Report page config (read by `cmr report`). Labels are shown as written; change them for another language.
+title: 心臟 MRI 分割模型實驗報告
+experiments: [cmr-unet2d]
+primary_metric: best/val_global_dice
+step_tag: cmr.ablation_step   # run tag that holds the step label
+higher_is_better: true
+noise: 0.006            # about 2 SD of seed noise (3 seeds, 2026-12-02)
+labels:
+  best/val_global_dice: 驗證集 Dice
+  val/global_dice: 驗證集 Dice
+text:
+  title: 實驗報告
+  generated: 產生時間
+  summary: 摘要
+  best: 最佳版本
+  baseline: 基準版本
+  gain: 相對基準的提升
+  noise: 雜訊門檻
+  ladder: 消融階梯（每步只改一處，seed 42）
+  step: 步驟
+  delta: 與上一步差異
+  significant: 超過雜訊
+  "yes": 是
+  "no": 否
+  groups: 多 seed 結果（平均 ± 標準差）
+  group: 版本
+  "n": seed 數
+  mean: 平均
+  sd: 標準差
+  curves: 學習曲線
+  runs: 所有訓練紀錄
+  run: 紀錄名稱
+  device: 裝置
+  time: 訓練時間（分鐘）
+  memory: 峰值記憶體（MB）
+  gpu: GPU 平均使用率（%）
+  legend: 粗體為最佳，底線為次佳。差異是相對於上一步。
+ladder:
+  - {id: R0, run: abl-r0-baseline}
+  - {id: R1, run: abl-r1-dice}
+  - {id: R2, run: abl-r2-adamw}
+  - {id: R3, run: abl-r3-cosine}
+  - {id: R4, run: abl-r4-augment}
+groups:
+  - {label: R0 Baseline, runs: [abl-r0-baseline, abl-r0-baseline-s43, abl-r0-baseline-s44]}
+  - {label: 目前版本（R4 設定）, runs: [full-pc-b32-s42, full-pc-b32-s43, full-pc-b32-s44]}
+curve_metric: val/global_dice
+curve_runs: [abl-r0-baseline, abl-r1-dice, abl-r2-adamw, abl-r3-cosine, abl-r4-augment]

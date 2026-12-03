@@ -1,0 +1,50 @@
+# Optuna hyperparameter tuning configuration for 2D U-Net.
+# The test split is never used during tuning or model selection.
+study:
+  experiment_name: cmr-tune
+  storage: outputs/optuna/optuna.db
+  pruner:
+    type: median
+    n_startup_trials: 5
+    n_warmup_steps: 5
+  sampler_seed: 42
+
+objective:
+  metric: val/global_dice
+  direction: maximize
+
+search_space:
+  lr:
+    target: train.lr
+    type: float
+    low: 1.0e-4
+    high: 3.0e-3
+    log: true
+  weight_decay:
+    target: train.weight_decay
+    type: float
+    low: 1.0e-6
+    high: 1.0e-3
+    log: true
+  dice_weight:
+    target: train.dice_weight
+    type: float
+    low: 0.5
+    high: 2.0
+    log: false
+  batch_size:
+    target: train.batch_size
+    type: categorical
+    choices: [32, 64]
+  augment_prob:
+    target: train.augment_prob
+    type: float
+    low: 0.3
+    high: 0.8
+    log: false
+  rotate_angle:
+    target: train.rotate_angle
+    type: float
+    low: 5.0
+    high: 25.0
+    log: false

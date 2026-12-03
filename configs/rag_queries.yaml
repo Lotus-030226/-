@@ -1,0 +1,89 @@
+# Retrieval strategy and fixed query templates for cmr.rag.retrieve.
+# Templates are fixed English text. They never contain case values or ids.
+# The classifier top-2 and the abnormal findings only choose which templates run.
+
+strategy:
+  multi_query: true
+  hybrid_bm25: true
+  rerank: false
+  drop_abbreviation_passages: true
+  exclude_docs: [acs_2023_esc, ph_2022_esc_ers, udmi4_mi_2018]
+  top_k: 4
+  per_query_k: 8
+  rrf_k: 60
+  rerank_model: BAAI/bge-reranker-v2-m3
+  rerank_device: cpu
+  rerank_pool: 20
+
+# RRF weight per query kind (tag prefix).
+weights:
+  baseline: 1.0
+  cand1: 1.0
+  cand2: 0.6
+  finding: 0.6
+  pair: 0.8
+
+# Reference limits used only to choose finding templates.
+thresholds:
+  small_margin: 0.2
+  lvef_low_pct: 50.0
+  rvef_low_pct: 42.0
+  lv_edvi_upper_male: 107.0
+  lv_edvi_upper_female: 99.0
+  lv_mass_index_high_g_m2: 85.0
+  rv_edvi_high_ml_m2: 110.0
+  rv_lv_ed_ratio_high: 1.2
+
+# Candidate codes: NOR, MINF, DCM, HCM, RV (right ventricular abnormality / ARVC).
+candidate_queries:
+  NOR:
+    - normal reference values left ventricular volumes ejection fraction cardiac magnetic resonance
+  MINF:
+    - myocardial infarction scar late gadolinium enhancement viability cardiac magnetic resonance
+    - ischemic cardiomyopathy left ventricular dysfunction revascularization viability
+  DCM:
+    - dilated cardiomyopathy diagnosis cardiac magnetic resonance LVEF late gadolinium enhancement
+    - dilated cardiomyopathy recommendations genetic testing family screening
+    - primary prevention implantable cardioverter-defibrillator LVEF 35 percent
+  HCM:
+    - hypertrophic cardiomyopathy maximal wall thickness 15 mm cardiac magnetic resonance
+    - hypertrophic cardiomyopathy late gadolinium enhancement sudden cardiac death risk
+  RV:
+    - arrhythmogenic right ventricular cardiomyopathy task force criteria right ventricular volume ejection fraction
+    - right ventricular cardiomyopathy cardiac magnetic resonance diagnosis recommendations
+
+# Finding keys are set by the abnormal measurements (see FINDING_KEYS in retrieve.py).
+finding_queries:
+  lv_ef_low:
+    - reduced left ventricular ejection fraction heart failure classification
+  lv_dilated:
+    - left ventricular dilatation reference values
+  lv_mass_high:
+    - increased left ventricular mass
+  rv_dilated:
+    - right ventricular dilatation reference values
+  rv_ef_low:
+    - reduced right ventricular ejection fraction cardiac magnetic resonance
+
+# Used when the top-2 margin is small. The key lists two codes in any order.
+pair_queries:
+  "MINF|DCM":
+    - differentiate dilated cardiomyopathy from ischemic cardiomyopathy late gadolinium enhancement pattern
+  "DCM|HCM":
+    - differentiate dilated cardiomyopathy from hypertrophic cardiomyopathy burnt-out phase cardiac magnetic resonance
+  "NOR|HCM":
+    - differentiate hypertrophic cardiomyopathy from athlete heart and physiological hypertrophy
+  "DCM|RV":
+    - differentiate arrhythmogenic right ventricular cardiomyopathy from dilated cardiomyopathy biventricular involvement
+  "MINF|HCM":
+    - differentiate hypertrophic cardiomyopathy from myocardial infarction scar late gadolinium enhancement
+  "NOR|DCM":
+    - differentiate early dilated cardiomyopathy from normal left ventricular size and function
+  "NOR|MINF":
+    - differentiate myocardial infarction scar from normal myocardium cardiac magnetic resonance
+  "NOR|RV":
+    - differentiate arrhythmogenic right ventricular cardiomyopathy from normal right ventricular size and function
+  "MINF|RV":
+    - differentiate right ventricular infarction from arrhythmogenic right ventricular cardiomyopathy
+  "HCM|RV":
+    - differentiate hypertrophic cardiomyopathy from arrhythmogenic right ventricular cardiomyopathy

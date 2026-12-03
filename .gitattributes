@@ -1,0 +1,2 @@
+# Preserve frozen Python source bytes across checkouts.
+*.py -text whitespace=cr-at-eol

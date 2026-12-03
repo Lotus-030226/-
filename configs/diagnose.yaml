@@ -1,0 +1,20 @@
+# Settings for `cmr diagnose` (MRI upload to draft report). Research use only.
+input:
+  max_bytes: 2147483648            # largest input file or whole folder (2 GiB)
+  max_unzipped_bytes: 4294967296   # largest total size of a zip after unpacking (4 GiB)
+  max_files: 20000                 # largest file count in a folder or zip
+  file_suffixes: [".zip", ".dcm", ".ima", ".nii", ".nii.gz"]   # a folder may hold DICOM files without suffix
+postproc: lcc3d                    # lcc3d | none (largest 3D component of each class, every phase)
+arm: D                             # an arm of configs/rag_arms.yaml with rag: true, or "none"
+arms_config: configs/rag_arms.yaml
+input_level: with_classifier       # with_classifier | measurements_only
+index_dir: data/rag/index
+retrieval: hybrid                  # hybrid (multi-query dense + BM25, RRF) | dense (old single dense query)
+top_k: 4
+min_retrieval_score: 0.60          # dense mode only; drop weaker passages; with none left the LLM runs without guideline passages
+embedding_model: BAAI/bge-m3
+embedding_revision: 5617a9f61b028005a4858fdac845db406aefb181
+max_tokens: 2048
+timeout_s: 300
+retry: 1                           # one more try after an LLM error or an unusable reply
+require_doctor_review: true

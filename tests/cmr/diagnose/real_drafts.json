@@ -1,0 +1,760 @@
+{
+ "real_acdc2": {
+  "draft": {
+   "candidates": [
+    {
+     "name": "MINF",
+     "rationale": "The case demonstrates a significantly reduced LV ejection fraction (33.55%) and enlarged LV volumes (LVEDV 245.7 mL, LV EDVI 127.91 mL/m2), which are consistent with a previous myocardial infarction or dilated phenotype. Segmental wall motion analysis shows localized areas of low thickening (e.g., basal anterior 3.56%) alongside hyperkinetic segments, suggesting regional wall motion abnormalities.",
+     "case_evidence": [
+      "lv_ef_pct=33.55%",
+      "lv_edvi_ml_m2=127.91 mL/m2",
+      "lv_edv_ml=245.7 mL",
+      "basal_anterior_wall_thickening_pct=3.56%"
+     ],
+     "citations": [
+      "scmr_postprocessing_2020_p003_c00"
+     ]
+    },
+    {
+     "name": "DCM",
+     "rationale": "The presence of severe LV dilation (LVEDV 245.7 mL) and reduced ejection fraction (33.55%) without clear evidence of localized hypertrophy makes Dilated Cardiomyopathy a strong research candidate.",
+     "case_evidence": [
+      "lv_ef_pct=33.55%",
+      "lv_edv_ml=245.7 mL",
+      "lv_edvi_ml_m2=127.91 mL/m2"
+     ],
+     "citations": []
+    },
+    {
+     "name": "NOR",
+     "rationale": "The candidate is unlikely to be normal due to the significantly depressed ejection fraction and enlarged LV volumes.",
+     "case_evidence": [
+      "lv_ef_pct=33.55%",
+      "lv_edvi_ml_m2=127.91 mL/m2"
+     ],
+     "citations": []
+    }
+   ],
+   "suggested_followups": [
+    "Review full cine loops to assess for regional wall motion abnormalities vs. global dysfunction.",
+    "Correlate with clinical history regarding prior myocardial infarction or known cardiomyopathy.",
+    "Check for completeness of coverage to ensure accurate volume quantification."
+   ],
+   "caveats": [
+    "Research candidates only, not a clinical diagnosis."
+   ]
+  },
+  "metrics": {
+   "height_cm": {
+    "value": 183.7,
+    "unit": "cm",
+    "status": "pass"
+   },
+   "weight_kg": {
+    "value": 86.2,
+    "unit": "kg",
+    "status": "pass"
+   },
+   "bsa_m2": {
+    "value": 2.7856148200231030,
+    "unit": "m2",
+    "status": "pass"
+   },
+   "lv_edv_ml": {
+    "value": 245.6799263852062,
+    "unit": "mL",
+    "status": "warn"
+   },
+   "lv_esv_ml": {
+    "value": 171.37556746613308,
+    "unit": "mL",
+    "status": "warn"
+   },
+   "rv_edv_ml": {
+    "value": 137.35705555614551,
+    "unit": "mL",
+    "status": "warn"
+   },
+   "rv_esv_ml": {
+    "value": 69.93219004817525,
+    "unit": "mL",
+    "status": "warn"
+   },
+   "lv_myo_ed_volume_ml": {
+    "value": 136.19103972375519,
+    "unit": "mL",
+    "status": "warn"
+   },
+   "lv_myo_es_volume_ml": {
+    "value": 139.1935304921603,
+    "unit": "mL",
+    "status": "warn"
+   },
+   "lv_sv_ml": {
+    "value": 75.00435891907318,
+    "unit": "mL",
+    "status": "warn"
+   },
+   "lv_ef_pct": {
+    "value": 33.548250832936709,
+    "unit": "%",
+    "status": "warn"
+   },
+   "lv_edvi_ml_m2": {
+    "value": 127.91105437495857,
+    "unit": "mL/m2",
+    "status": "warn"
+   },
+   "lv_esvi_ml_m2": {
+    "value": 89.32693043376753,
+    "unit": "mL/m2",
+    "status": "warn"
+   },
+   "rv_sv_ml": {
+    "value": 68.12486550797025,
+    "unit": "mL",
+    "status": "warn"
+   },
+   "rv_ef_pct": {
+    "value": 54.133852389078494,
+    "unit": "%",
+    "status": "warn"
+   },
+   "rv_edvi_ml_m2": {
+    "value": 71.66209220725913,
+    "unit": "mL/m2",
+    "status": "warn"
+   },
+   "rv_esvi_ml_m2": {
+    "value": 36.65029202052910,
+    "unit": "mL/m2",
+    "status": "warn"
+   },
+   "lv_mass_ed_g": {
+    "value": 142.9655917099430,
+    "unit": "g",
+    "status": "warn"
+   },
+   "lv_mass_index_g_m2": {
+    "value": 74.57444428504853,
+    "unit": "g/m2",
+    "status": "warn"
+   },
+   "rv_lv_ed_ratio": {
+    "value": 1.3041294621608758,
+    "unit": "1",
+    "status": "warn"
+   },
+   "myo_lv_ed_ratio": {
+    "value": 1.298974773917182,
+    "unit": "1",
+    "status": "warn"
+   },
+   "rv_lv_es_ratio": {
+    "value": 1.1393040136635355,
+    "unit": "1",
+    "status": "warn"
+   },
+   "myo_lv_es_ratio": {
+    "value": 1.5787929974380873,
+    "unit": "1",
+    "status": "warn"
+   },
+   "ed_segment_median_mm": {
+    "value": 8.20879996557236,
+    "unit": "mm",
+    "status": "warn"
+   },
+   "ed_segment_iqr_mm": {
+    "value": 2.0149426015615463,
+    "unit": "mm",
+    "status": "warn"
+   },
+   "wt_segment_median_pct": {
+    "value": 22.550884048700835,
+    "unit": "%",
+    "status": "warn"
+   },
+   "wt_segment_iqr_pp": {
+    "value": 25.701009618891672,
+    "unit": "pp",
+    "status": "warn"
+   },
+   "wt_segment_min_pct": {
+    "value": -2.6935463157205667,
+    "unit": "%",
+    "status": "warn"
+   },
+   "ed_local_max_mm": {
+    "value": 12.1,
+    "unit": "mm",
+    "status": "warn"
+   }
+  },
+  "aha17": [
+   {
+    "segment_id": 1,
+    "segment_name": "basal_anterior",
+    "level": "basal",
+    "status": "warn",
+    "thickness_ED_median_mm": 8.2,
+    "thickness_ES_median_mm": 8.49,
+    "wall_thickening_pct": 3.5649
+   },
+   {
+    "segment_id": 2,
+    "segment_name": "basal_anteroseptal",
+    "level": "basal",
+    "status": "warn",
+    "thickness_ED_median_mm": 8.1,
+    "thickness_ES_median_mm": 9.02,
+    "wall_thickening_pct": 12.1989
+   },
+   {
+    "segment_id": 3,
+    "segment_name": "basal_inferoseptal",
+    "level": "basal",
+    "status": "warn",
+    "thickness_ED_median_mm": 9.06,
+    "thickness_ES_median_mm": 8.88,
+    "wall_thickening_pct": -2.6935
+   },
+   {
+    "segment_id": 4,
+    "segment_name": "basal_inferior",
+    "level": "basal",
+    "status": "warn",
+    "thickness_ED_median_mm": 8.76,
+    "thickness_ES_median_mm": 9.75,
+    "wall_thickening_pct": 15.2602
+   },
+   {
+    "segment_id": 5,
+    "segment_name": "basal_inferolateral",
+    "level": "basal",
+    "status": "warn",
+    "thickness_ED_median_mm": 8.80,
+    "thickness_ES_median_mm": 11.62,
+    "wall_thickening_pct": 33.6326
+   },
+   {
+    "segment_id": 6,
+    "segment_name": "basal_anterolateral",
+    "level": "basal",
+    "status": "warn",
+    "thickness_ED_median_mm": 8.27,
+    "thickness_ES_median_mm": 10.21,
+    "wall_thickening_pct": 26.4167
+   },
+   {
+    "segment_id": 7,
+    "segment_name": "mid_anterior",
+    "level": "mid",
+    "status": "warn",
+    "thickness_ED_median_mm": 7.5,
+    "thickness_ES_median_mm": 8.77,
+    "wall_thickening_pct": 20.2529
+   },
+   {
+    "segment_id": 8,
+    "segment_name": "mid_anteroseptal",
+    "level": "mid",
+    "status": "warn",
+    "thickness_ED_median_mm": 6.4,
+    "thickness_ES_median_mm": 10.0,
+    "wall_thickening_pct": 59.5396
+   },
+   {
+    "segment_id": 9,
+    "segment_name": "mid_inferoseptal",
+    "level": "mid",
+    "status": "warn",
+    "thickness_ED_median_mm": 9.8333,
+    "thickness_ES_median_mm": 12.1076,
+    "wall_thickening_pct": 21.7443
+   },
+   {
+    "segment_id": 10,
+    "segment_name": "mid_inferior",
+    "level": "mid",
+    "status": "warn",
+    "thickness_ED_median_mm": 8.2449,
+    "thickness_ES_median_mm": 10.0860,
+    "wall_thickening_pct": 23.357
+   },
+   {
+    "segment_id": 11,
+    "segment_name": "mid_inferolateral",
+    "level": "mid",
+    "status": "warn",
+    "thickness_ED_median_mm": 9.2738,
+    "thickness_ES_median_mm": 11.1,
+    "wall_thickening_pct": 20.8791
+   },
+   {
+    "segment_id": 12,
+    "segment_name": "mid_anterolateral",
+    "level": "mid",
+    "status": "warn",
+    "thickness_ED_median_mm": 8.8947,
+    "thickness_ES_median_mm": 9.5625,
+    "wall_thickening_pct": 9.174
+   },
+   {
+    "segment_id": 13,
+    "segment_name": "apical_anterior",
+    "level": "apical",
+    "status": "warn",
+    "thickness_ED_median_mm": 7.59,
+    "thickness_ES_median_mm": 10.30,
+    "wall_thickening_pct": 49.4411
+   },
+   {
+    "segment_id": 14,
+    "segment_name": "apical_septal",
+    "level": "apical",
+    "status": "warn",
+    "thickness_ED_median_mm": 6.5,
+    "thickness_ES_median_mm": 10.31,
+    "wall_thickening_pct": 66.0543
+   },
+   {
+    "segment_id": 15,
+    "segment_name": "apical_inferior",
+    "level": "apical",
+    "status": "warn",
+    "thickness_ED_median_mm": 6.79,
+    "thickness_ES_median_mm": 9.59,
+    "wall_thickening_pct": 40.9213
+   },
+   {
+    "segment_id": 16,
+    "segment_name": "apical_lateral",
+    "level": "apical",
+    "status": "warn",
+    "thickness_ED_median_mm": 7.47,
+    "thickness_ES_median_mm": 10.04,
+    "wall_thickening_pct": 39.0207
+   },
+   {
+    "segment_id": 17,
+    "segment_name": "apical_cap",
+    "level": "apical_cap",
+    "status": "unavailable",
+    "thickness_ED_median_mm": null,
+    "thickness_ES_median_mm": null,
+    "wall_thickening_pct": null
+   }
+  ],
+  "scores": {
+   "NOR": 0.726645285290345633,
+   "MINF": 1.3622677623025324,
+   "DCM": 1.0796924275075692,
+   "HCM": 0.707756393597564934,
+   "RV": 0.70663813130198772
+  },
+  "passages": [
+   [
+    "scmr_postprocessing_2020_p003_c00",
+    "scmr_postprocessing_2020",
+    3,
+    "2. Post-processing software with regulatory approval"
+   ],
+   [
+    "scmr_reporting_2022_p019_c03",
+    "scmr_reporting_2022",
+    19,
+    "2. RVEF"
+   ],
+   [
+    "ph_2022_esc_ers_p027_c01",
+    "ph_2022_esc_ers",
+    27,
+    "RAIVC"
+   ],
+   [
+    "hf_2022_aha_acc_hfsa_p006_c03",
+    "hf_2022_aha_acc_hfsa",
+    6,
+    "FDA US Food and Drug Administration"
+   ]
+  ]
+ },
+ "real_sb2": {
+  "draft": {
+   "candidates": [
+    {
+     "name": "MINF",
+     "rationale": "The case demonstrates a severely reduced LV ejection fraction (29.0%) and significant segmental wall motion abnormalities, specifically hypokinesia/akinesia in the basal anteroseptal segment (wall thickening -5.24%) which may suggest a previous myocardial infarction territory.",
+     "case_evidence": [
+      "lv_ef_pct=29.0%",
+      "lv_edvi_ml_m2=116.47 mL/m2",
+      "basal_anteroseptal_wall_thickening_pct=-5.24%"
+     ],
+     "citations": [
+      "scmr_postprocessing_2020_p003_c00"
+     ]
+    },
+    {
+     "name": "DCM",
+     "rationale": "The presence of a severely reduced LV ejection fraction (29.0%) and dilated LV volumes (LV EDVI 116.47 mL/m2) is consistent with dilated cardiomyopathy.",
+     "case_evidence": [
+      "lv_ef_pct=29.0%",
+      "lv_edvi_ml_m2=116.47 mL/m2"
+     ],
+     "citations": []
+    },
+    {
+     "name": "NOR",
+     "rationale": "The patient does not meet criteria for normal function due to the significantly depressed ejection fraction and abnormal wall motion.",
+     "case_evidence": [
+      "lv_ef_pct=29.0%"
+     ],
+     "citations": []
+    }
+   ],
+   "suggested_followups": [
+    "Review of full cine loops to assess for regional wall motion abnormalities and confirm infarct-pattern vs. global dysfunction.",
+    "Assessment of late gadolinium enhancement (LGE) to differentiate between ischemic (MINF) and non-ischemic (DCM) etiologies."
+   ],
+   "caveats": [
+    "Research candidates only, not a clinical diagnosis."
+   ]
+  },
+  "metrics": {
+   "height_cm": {
+    "value": 184.8,
+    "unit": "cm",
+    "status": "pass"
+   },
+   "weight_kg": {
+    "value": 76.5,
+    "unit": "kg",
+    "status": "pass"
+   },
+   "bsa_m2": {
+    "value": 2.669022536691746,
+    "unit": "m2",
+    "status": "pass"
+   },
+   "lv_edv_ml": {
+    "value": 211.17512989735957,
+    "unit": "mL",
+    "status": "warn"
+   },
+   "lv_esv_ml": {
+    "value": 156.23336760617616,
+    "unit": "mL",
+    "status": "warn"
+   },
+   "rv_edv_ml": {
+    "value": 78.65900021494004,
+    "unit": "mL",
+    "status": "warn"
+   },
+   "rv_esv_ml": {
+    "value": 27.077714172959460,
+    "unit": "mL",
+    "status": "warn"
+   },
+   "lv_myo_ed_volume_ml": {
+    "value": 139.30952336320292,
+    "unit": "mL",
+    "status": "warn"
+   },
+   "lv_myo_es_volume_ml": {
+    "value": 150.4436314177906,
+    "unit": "mL",
+    "status": "warn"
+   },
+   "lv_sv_ml": {
+    "value": 55.641762291183410,
+    "unit": "mL",
+    "status": "warn"
+   },
+   "lv_ef_pct": {
+    "value": 28.970289506588439,
+    "unit": "%",
+    "status": "warn"
+   },
+   "lv_edvi_ml_m2": {
+    "value": 116.46534114323624,
+    "unit": "mL/m2",
+    "status": "warn"
+   },
+   "lv_esvi_ml_m2": {
+    "value": 86.24632259339079,
+    "unit": "mL/m2",
+    "status": "warn"
+   },
+   "rv_sv_ml": {
+    "value": 52.28128604198057,
+    "unit": "mL",
+    "status": "warn"
+   },
+   "rv_ef_pct": {
+    "value": 72.35629706569721,
+    "unit": "%",
+    "status": "warn"
+   },
+   "rv_edvi_ml_m2": {
+    "value": 43.57893899611452,
+    "unit": "mL/m2",
+    "status": "warn"
+   },
+   "rv_esvi_ml_m2": {
+    "value": 15.208246562435010,
+    "unit": "mL/m2",
+    "status": "warn"
+   },
+   "lv_mass_ed_g": {
+    "value": 146.23999953136307,
+    "unit": "g",
+    "status": "warn"
+   },
+   "lv_mass_index_g_m2": {
+    "value": 80.74977929673227,
+    "unit": "g/m2",
+    "status": "warn"
+   },
+   "rv_lv_ed_ratio": {
+    "value": 1.10113811676445120,
+    "unit": "1",
+    "status": "warn"
+   },
+   "myo_lv_ed_ratio": {
+    "value": 1.4132154467634893,
+    "unit": "1",
+    "status": "warn"
+   },
+   "rv_lv_es_ratio": {
+    "value": 0.88367161265130808,
+    "unit": "1",
+    "status": "warn"
+   },
+   "myo_lv_es_ratio": {
+    "value": 1.7426852791878173,
+    "unit": "1",
+    "status": "warn"
+   },
+   "ed_segment_median_mm": {
+    "value": 9.70694984507561,
+    "unit": "mm",
+    "status": "warn"
+   },
+   "ed_segment_iqr_mm": {
+    "value": 2.62232487089634,
+    "unit": "mm",
+    "status": "warn"
+   },
+   "wt_segment_median_pct": {
+    "value": 21.17270553223483,
+    "unit": "%",
+    "status": "warn"
+   },
+   "wt_segment_iqr_pp": {
+    "value": 29.45149741691805,
+    "unit": "pp",
+    "status": "warn"
+   },
+   "wt_segment_min_pct": {
+    "value": -5.239240479617027,
+    "unit": "%",
+    "status": "warn"
+   },
+   "ed_local_max_mm": {
+    "value": 12.937900206565857,
+    "unit": "mm",
+    "status": "warn"
+   }
+  },
+  "aha17": [
+   {
+    "segment_id": 1,
+    "segment_name": "basal_anterior",
+    "level": "basal",
+    "status": "warn",
+    "thickness_ED_median_mm": 9.85,
+    "thickness_ES_median_mm": 10.1943,
+    "wall_thickening_pct": 9.4210
+   },
+   {
+    "segment_id": 2,
+    "segment_name": "basal_anteroseptal",
+    "level": "basal",
+    "status": "warn",
+    "thickness_ED_median_mm": 10.8441,
+    "thickness_ES_median_mm": 10.5,
+    "wall_thickening_pct": -5.2392
+   },
+   {
+    "segment_id": 3,
+    "segment_name": "basal_inferoseptal",
+    "level": "basal",
+    "status": "warn",
+    "thickness_ED_median_mm": 10.5,
+    "thickness_ES_median_mm": 11.7827,
+    "wall_thickening_pct": 22.148
+   },
+   {
+    "segment_id": 4,
+    "segment_name": "basal_inferior",
+    "level": "basal",
+    "status": "warn",
+    "thickness_ED_median_mm": 8.6781,
+    "thickness_ES_median_mm": 14.0,
+    "wall_thickening_pct": 70.9706
+   },
+   {
+    "segment_id": 5,
+    "segment_name": "basal_inferolateral",
+    "level": "basal",
+    "status": "warn",
+    "thickness_ED_median_mm": 9.5445,
+    "thickness_ES_median_mm": 15.2,
+    "wall_thickening_pct": 68.8780
+   },
+   {
+    "segment_id": 6,
+    "segment_name": "basal_anterolateral",
+    "level": "basal",
+    "status": "warn",
+    "thickness_ED_median_mm": 9.6167,
+    "thickness_ES_median_mm": 13.8404,
+    "wall_thickening_pct": 52.3694
+   },
+   {
+    "segment_id": 7,
+    "segment_name": "mid_anterior",
+    "level": "mid",
+    "status": "warn",
+    "thickness_ED_median_mm": 9.8,
+    "thickness_ES_median_mm": 10.3,
+    "wall_thickening_pct": 10.1391
+   },
+   {
+    "segment_id": 8,
+    "segment_name": "mid_anteroseptal",
+    "level": "mid",
+    "status": "warn",
+    "thickness_ED_median_mm": 9.987,
+    "thickness_ES_median_mm": 10.312,
+    "wall_thickening_pct": 4.0094
+   },
+   {
+    "segment_id": 9,
+    "segment_name": "mid_inferoseptal",
+    "level": "mid",
+    "status": "warn",
+    "thickness_ED_median_mm": 10.50,
+    "thickness_ES_median_mm": 11.48,
+    "wall_thickening_pct": 13.4916
+   },
+   {
+    "segment_id": 10,
+    "segment_name": "mid_inferior",
+    "level": "mid",
+    "status": "warn",
+    "thickness_ED_median_mm": 10.07,
+    "thickness_ES_median_mm": 13.21,
+    "wall_thickening_pct": 37.0113
+   },
+   {
+    "segment_id": 11,
+    "segment_name": "mid_inferolateral",
+    "level": "mid",
+    "status": "warn",
+    "thickness_ED_median_mm": 8.091,
+    "thickness_ES_median_mm": 11.665,
+    "wall_thickening_pct": 53.0714
+   },
+   {
+    "segment_id": 12,
+    "segment_name": "mid_anterolateral",
+    "level": "mid",
+    "status": "warn",
+    "thickness_ED_median_mm": 9.9,
+    "thickness_ES_median_mm": 11.58,
+    "wall_thickening_pct": 25.0195
+   },
+   {
+    "segment_id": 13,
+    "segment_name": "apical_anterior",
+    "level": "apical",
+    "status": "warn",
+    "thickness_ED_median_mm": 8.1,
+    "thickness_ES_median_mm": 8.76,
+    "wall_thickening_pct": 12.7526
+   },
+   {
+    "segment_id": 14,
+    "segment_name": "apical_septal",
+    "level": "apical",
+    "status": "warn",
+    "thickness_ED_median_mm": 7.73,
+    "thickness_ES_median_mm": 8.78,
+    "wall_thickening_pct": 20.1977
+   },
+   {
+    "segment_id": 15,
+    "segment_name": "apical_inferior",
+    "level": "apical",
+    "status": "warn",
+    "thickness_ED_median_mm": 7.39,
+    "thickness_ES_median_mm": 7.8,
+    "wall_thickening_pct": 13.9608
+   },
+   {
+    "segment_id": 16,
+    "segment_name": "apical_lateral",
+    "level": "apical",
+    "status": "warn",
+    "thickness_ED_median_mm": 7.92,
+    "thickness_ES_median_mm": 9.43,
+    "wall_thickening_pct": 23.1662
+   },
+   {
+    "segment_id": 17,
+    "segment_name": "apical_cap",
+    "level": "apical_cap",
+    "status": "unavailable",
+    "thickness_ED_median_mm": null,
+    "thickness_ES_median_mm": null,
+    "wall_thickening_pct": null
+   }
+  ],
+  "scores": {
+   "NOR": 0.734077578135122003,
+   "MINF": 1.4258465867195880,
+   "DCM": 1.0019750377048401,
+   "HCM": 0.713692759137417239,
+   "RV": 0.707408038303032654
+  },
+  "passages": [
+   [
+    "scmr_postprocessing_2020_p003_c00",
+    "scmr_postprocessing_2020",
+    3,
+    "2. Post-processing software with regulatory approval"
+   ],
+   [
+    "scmr_reporting_2022_p019_c03",
+    "scmr_reporting_2022",
+    19,
+    "2. RVEF"
+   ],
+   [
+    "ph_2022_esc_ers_p027_c01",
+    "ph_2022_esc_ers",
+    27,
+    "RAIVC"
+   ],
+   [
+    "hf_2022_aha_acc_hfsa_p006_c03",
+    "hf_2022_aha_acc_hfsa",
+    6,
+    "FDA US Food and Drug Administration"
+   ]
+  ]
+ }
+}

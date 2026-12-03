@@ -1,0 +1,5 @@
+{
+  "assessable": false,
+  "not_assessable_reasons": ["分割品質檢查未通過，左心室或心肌的數值不可信（左心室收縮末期容積大於或等於舒張末期容積（ED／ES 可能顛倒或分割錯誤））"],
+  "retrieval_query": ""
+}

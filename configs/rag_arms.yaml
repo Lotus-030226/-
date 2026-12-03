@@ -1,0 +1,238 @@
+# Controlled arm definitions for the CMR RAG report-generation experiment.
+# Local MLX builds are pinned by repository and commit revision.
+# All runs use temperature 0.0 and one fixed prompt template.
+
+defaults:
+  temperature: 0.0
+  max_tokens: 4096   # same cap for every arm; thinking models spend most of it on reasoning text
+  top_k: 4
+  timeout_s: 600.0   # local 27B models write about 16 tokens per second
+  max_retries: 3
+  backoff_base_s: 1.0
+  seed: 42
+  omlx_enable_thinking: false   # local models answer without a reasoning phase (same setting for every local arm)
+  pilot_limit: 10
+  full_limit: 50
+  embedding_model: BAAI/bge-m3
+  embedding_revision: 5617a9f61b028005a4858fdac845db406aefb181
+  chunk_min_tokens: 400
+  chunk_max_tokens: 600
+  chunk_overlap_tokens: 80
+  drop_references: true
+  citation_similarity_threshold: 0.55
+
+providers:
+  gemini:
+    base_url: https://generativelanguage.googleapis.com/v1beta
+    api_key_env: GEMINI_API_KEY
+    min_interval_s: 0.5
+  omlx:
+    base_url_env: OMLX_BASE_URL
+    default_base_url: http://127.0.0.1:8000/v1
+    api_key_env: OMLX_API_KEY
+    min_interval_s: 0.0
+
+arms:
+  A:
+    description: Gemma 4 26B A4B official IT via Gemini API without RAG.
+    provider: gemini
+    place: gemini_api
+    model: gemma-4-26b-a4b-it   # confirmed in the user's list-models output (2026-12-02)
+    revision: null
+    rag: false
+    temperature: 0.0
+    input_cost_per_1m_usd: null
+    output_cost_per_1m_usd: null
+
+  C:
+    description: Gemma 4 26B A4B official IT via Gemini API with RAG.
+    provider: gemini
+    place: gemini_api
+    model: gemma-4-26b-a4b-it   # confirmed in the user's list-models output (2026-12-02)
+    revision: null
+    rag: true
+    temperature: 0.0
+    input_cost_per_1m_usd: null
+    output_cost_per_1m_usd: null
+
+  B:
+    description: Gemma 4 26B A4B official 4-bit MLX via local oMLX without RAG.
+    provider: omlx
+    place: local_omlx
+    model: gemma-4-26b-a4b-it-4bit-official   # oMLX model name = folder in ~/.omlx/models
+    source_repo: mlx-community/gemma-4-26b-a4b-it-4bit
+    revision: 0d77464eeb
+    rag: false
+    temperature: 0.0
+    input_cost_per_1m_usd: 0.0
+    output_cost_per_1m_usd: 0.0
+
+  D:
+    description: Gemma 4 26B A4B official 4-bit MLX via local oMLX with RAG.
+    provider: omlx
+    place: local_omlx
+    model: gemma-4-26b-a4b-it-4bit-official   # oMLX model name = folder in ~/.omlx/models
+    source_repo: mlx-community/gemma-4-26b-a4b-it-4bit
+    revision: 0d77464eeb
+    rag: true
+    temperature: 0.0
+    input_cost_per_1m_usd: 0.0
+    output_cost_per_1m_usd: 0.0
+
+  D-think:
+    description: Ablation only (not in the main comparison). Arm D with the Gemma reasoning phase on.
+    provider: omlx
+    place: local_omlx
+    model: gemma-4-26b-a4b-it-4bit-official
+    source_repo: mlx-community/gemma-4-26b-a4b-it-4bit
+    revision: 0d77464eeb
+    enable_thinking: true
+    max_tokens: 8192
+    timeout_s: 900.0
+    rag: true
+    temperature: 0.0
+    input_cost_per_1m_usd: 0.0
+    output_cost_per_1m_usd: 0.0
+
+  B-u:
+    description: Gemma 4 26B A4B heretic 4-bit MLX via local oMLX without RAG.
+    provider: omlx
+    place: local_omlx
+    model: gemma-4-26B-A4B-it-heretic-4bit   # oMLX model name = folder in ~/.omlx/models
+    source_repo: mlx-community/gemma-4-26B-A4B-it-heretic-4bit
+    revision: 1f1ae59040
+    rag: false
+    temperature: 0.0
+    input_cost_per_1m_usd: 0.0
+    output_cost_per_1m_usd: 0.0
+
+  D-u:
+    description: Gemma 4 26B A4B heretic 4-bit MLX via local oMLX with RAG.
+    provider: omlx
+    place: local_omlx
+    model: gemma-4-26B-A4B-it-heretic-4bit   # oMLX model name = folder in ~/.omlx/models
+    source_repo: mlx-community/gemma-4-26B-A4B-it-heretic-4bit
+    revision: 1f1ae59040
+    rag: true
+    temperature: 0.0
+    input_cost_per_1m_usd: 0.0
+    output_cost_per_1m_usd: 0.0
+
+  Q-u:
+    description: Qwen3.8 27B uncensored 4-bit MLX via local oMLX without RAG.
+    provider: omlx
+    place: local_omlx
+    model: Qwen3.8-27B-Uncensored-MLX-4bit   # oMLX model name = folder in ~/.omlx/models
+    source_repo: orcarouter/Qwen3.8-27B-Uncensored-MLX
+    subfolder: 4-bit
+    revision: 734ed5ef13
+    max_tokens: 4096
+    rag: false
+    temperature: 0.0
+    input_cost_per_1m_usd: 0.0
+    output_cost_per_1m_usd: 0.0
+
+  QR-u:
+    description: Qwen3.8 27B uncensored 4-bit MLX via local oMLX with RAG.
+    provider: omlx
+    place: local_omlx
+    model: Qwen3.8-27B-Uncensored-MLX-4bit   # oMLX model name = folder in ~/.omlx/models
+    source_repo: orcarouter/Qwen3.8-27B-Uncensored-MLX
+    subfolder: 4-bit
+    revision: 734ed5ef13
+    max_tokens: 4096
+    rag: true
+    temperature: 0.0
+    input_cost_per_1m_usd: 0.0
+    output_cost_per_1m_usd: 0.0
+
+  Q-think:
+    description: Ablation only (10 pilot cases). Qwen3.8 27B uncensored without RAG, reasoning phase on.
+    provider: omlx
+    place: local_omlx
+    model: Qwen3.8-27B-Uncensored-MLX-4bit
+    source_repo: orcarouter/Qwen3.8-27B-Uncensored-MLX
+    subfolder: 4-bit
+    revision: 734ed5ef13
+    enable_thinking: true
+    max_tokens: 8192
+    timeout_s: 900.0
+    rag: false
+    temperature: 0.0
+    input_cost_per_1m_usd: 0.0
+    output_cost_per_1m_usd: 0.0
+
+  QR-think:
+    description: Ablation only (10 pilot cases). Qwen3.8 27B uncensored with RAG, reasoning phase on.
+    provider: omlx
+    place: local_omlx
+    model: Qwen3.8-27B-Uncensored-MLX-4bit
+    source_repo: orcarouter/Qwen3.8-27B-Uncensored-MLX
+    subfolder: 4-bit
+    revision: 734ed5ef13
+    enable_thinking: true
+    max_tokens: 8192
+    timeout_s: 900.0
+    rag: true
+    temperature: 0.0
+    input_cost_per_1m_usd: 0.0
+    output_cost_per_1m_usd: 0.0
+
+  E:
+    description: Gemini 4 Carbon (large reference) via Gemini API without RAG (model id confirmed from the list-models call).
+    provider: gemini
+    place: gemini_api
+    model: gemini-4-carbon   # large reference; id confirmed in the user's list-models output (2026-12-02)
+    revision: null
+    rag: false
+    temperature: 0.0
+    max_tokens: 4096   # reasoning model: thought tokens count against this limit
+    input_cost_per_1m_usd: 4.0   # price given by the user on 2026-12-02 (USD per 1M tokens)
+    output_cost_per_1m_usd: 20.0
+
+  F:
+    description: Gemini 4 Carbon (large reference) via Gemini API with RAG (model id confirmed from the list-models call).
+    provider: gemini
+    place: gemini_api
+    model: gemini-4-carbon   # large reference; id confirmed in the user's list-models output (2026-12-02)
+    revision: null
+    rag: true
+    temperature: 0.0
+    max_tokens: 4096   # reasoning model: thought tokens count against this limit
+    input_cost_per_1m_usd: 4.0   # price given by the user on 2026-12-02 (USD per 1M tokens)
+    output_cost_per_1m_usd: 20.0
+
+paired_comparisons:
+  - name: rag_gemini_gemma4
+    arm_a: A
+    arm_b: C
+  - name: rag_local_gemma4
+    arm_a: B
+    arm_b: D
+  - name: rag_local_gemma4_heretic
+    arm_a: B-u
+    arm_b: D-u
+  - name: rag_local_qwen38
+    arm_a: Q-u
+    arm_b: QR-u
+  - name: rag_gemini_carbon
+    arm_a: E
+    arm_b: F
+  - name: place_no_rag
+    arm_a: A
+    arm_b: B
+  - name: place_with_rag
+    arm_a: C
+    arm_b: D
+  - name: uncensored_no_rag
+    arm_a: B
+    arm_b: B-u
+  - name: uncensored_with_rag
+    arm_a: D
+    arm_b: D-u
+  - name: rag_vs_larger_no_rag
+    arm_a: C
+    arm_b: E
+  - name: rag_vs_larger_with_rag
+    arm_a: C
+    arm_b: F
