@@ -171,6 +171,8 @@ def test_finding_line_and_qc_lines_give_no_metric_direction():
     assert "心輸出量偏低" in data["system_conclusion"]
     assert check_contradiction("LVCO 為 4.2 L/min，在參考範圍內。", data)["ok"]
     assert not check_contradiction("左心室射出分率 LVEF 為 40.0%，在參考範圍內。", data)["ok"]  # metric line still read
+    # Only LVCI is low: "心輸出量在參考範圍內" is true for LVCO. LVCI itself must still not be called normal.
+    assert check_contradiction("左心室心輸出量在參考範圍內，但心臟指數偏低。", data)["ok"]
     rv = V.make_variant("blocked_rv")["system_conclusion"]
     assert "分割品質檢查未通過" not in conclusion_metric_lines(rv)
     assert not [c for c in metric_claims(rv, V.make_variant("blocked_rv")) if c["key"].startswith("rv")]

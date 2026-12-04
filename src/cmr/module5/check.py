@@ -875,9 +875,16 @@ def check_contradiction(text: str, module5_input: Mapping[str, Any]) -> dict[str
         for item in module5_input.get("abnormal_findings") or []
         if isinstance(item, Mapping)
     ]
+    # LOW_CARDIAC_OUTPUT may come from the index (LVCI) alone. Then "心輸出量" in range is true for LVCO.
+    # The metric status rule still checks LVCO and LVCI against their own status.
+    status_of = {
+        m.get("key"): m.get("status") for m in module5_input.get("metrics") or [] if isinstance(m, Mapping)
+    }
     for a, b in _sentences(text):
         sentence = text[a:b]
         for code in flagged:
+            if code == "LOW_CARDIAC_OUTPUT" and status_of.get("co") == "normal":
+                continue
             subject = _FINDING_SUBJECT.get(str(code))
             match = re.search(subject, sentence) if subject else None
             if match and any(k == "normal" and not neg for k, neg in _claims(sentence[match.end() :])):
