@@ -124,7 +124,7 @@ def test_prompt_asks_for_threshold_words_units_and_no_generic_disease_words(name
     text = build_case_text(prepare_input(V.make_variant(name))[0])
     assert "門檻與分級數字" in text and "一律不要寫出數字" in text
     assert "單位照抄" in text
-    assert "「心肌病變」「心臟病」「心肌炎」這類泛稱" in text
+    assert "「心臟病」「心肌炎」這類泛稱" in text
     assert "門檻數字只供理解" in PASSAGE_HEADING
 
 

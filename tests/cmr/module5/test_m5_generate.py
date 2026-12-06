@@ -122,6 +122,27 @@ def test_client_that_is_not_omlx_is_refused(fixture_input, index_dir, arms_confi
     assert result["status"] == "failed" and client.prompts == []
 
 
+def test_cloud_arm_is_accepted_only_with_allow_cloud(fixture_input, index_dir, arms_config, fake_client_cls, make_factory):
+    client = fake_client_cls(GOOD_A)
+    client.provider = "gemini"
+    factory, calls = make_factory(client)
+    result = generate(fixture_input(A), index_dir=index_dir, arm="C", client_factory=factory,
+                      config_path=arms_config, allow_cloud=True)
+    assert result["status"] == "done", result["note"]
+    assert "Gemini" in result["model"] and len(calls) == 1
+
+
+@pytest.mark.parametrize("arm, provider", [("X", "gemini"), ("D", "gemini"), ("C", "omlx")])
+def test_allow_cloud_still_refuses_bad_arm_or_mismatched_client(arm, provider, fixture_input, index_dir, arms_config,
+                                                                 fake_client_cls, make_factory):
+    client = fake_client_cls(GOOD_A)
+    client.provider = provider
+    factory, _ = make_factory(client)
+    result = generate(fixture_input(A), index_dir=index_dir, arm=arm, client_factory=factory,
+                      config_path=arms_config, allow_cloud=True)
+    assert result["status"] == "failed" and client.prompts == []
+
+
 def test_text_without_marker_is_retried_then_failed(fixture_input, index_dir, arms_config, fake_client_cls, make_factory):
     bad = GOOD_A.replace(" [1]", "").replace(" [2]", "")
     client = fake_client_cls(bad)

@@ -75,6 +75,27 @@ uv run cmr diagnose <DICOM 資料夾|zip|NIfTI> --out <輸出資料夾> --height
 - `cmr.module5.generate(module5_input)` 是給網頁端串接的報告生成函式，測試用 `uv run --extra rag pytest tests/cmr/module5`。
 - 這是研究用原型，輸出為研究候選與草稿，非診斷。
 
+## 網頁介面（Web app）
+
+在本機瀏覽器填寫病患資料、上傳短軸 cine MRI（DICOM 資料夾 zip、多個 DICOM 檔、NIfTI），網頁顯示每個分析步驟與經過時間，完成後顯示結構化報告（檢查資訊、左右心室指標與參考範圍、AHA 17 節段、研究候選、結論與建議），並可開啟完整報告、下載 PDF、Markdown、JSON。
+
+```bash
+uv sync --extra web --extra rag --extra dicom
+scripts/web.sh start     # 啟動，開啟 http://127.0.0.1:8786
+scripts/web.sh status    # 查看狀態
+scripts/web.sh stop      # 停止
+```
+
+- 直接在專案環境執行（`uv run cmr web`），Mac 上用 MPS。只綁 `127.0.0.1`，預設埠 8786（`CMR_WEB_PORT` 可改）。pid 檔與紀錄在 `outputs/web/`。
+- 所有數值與圖都來自分析流程（`cmr diagnose` 的輸出檔）。語言模型只寫報告第四節「結論與建議」的文字（`cmr.module5.generate`，混合檢索）。
+- 「設定」頁：
+  - AI：oMLX（本機）、Ollama（本機，OpenAI 相容路徑）、Gemini API（雲端）或不使用 AI，可列出模型、測試連線。Gemini API 模式把去識別化的病例摘要送到 Google 產生第四節；檢查適應症與病史只在病例頁勾選同意、且通過身分資訊掃描（姓名、出生日期、日期、電話、編號、院所名稱）後才送出，單獨的年份需使用者看過提示後才送出。不使用 AI 時，第四節顯示未產生的原因。本機網址只允許 127.0.0.1、localhost。設定檔 `outputs/web/settings.json`，權限 0600，API 不回傳金鑰。
+  - 外觀：跟隨系統、淺色、深色。語言：繁體中文、English。兩者都只存在這個瀏覽器。分析流程與語言模型產生的報告內容維持繁體中文。
+- 病歷號、姓名、出生日期只寫進該病例的報告檔（`outputs/web/cases/<隨機編號>/report/`），不進語言模型提示詞、紀錄、`job.json`、`run_log.json` 或路徑。上傳檔名在瀏覽器端就改成固定名稱，上傳的影像分析後刪除。
+- PDF 用本機的 Chrome 或 Edge 無頭列印；找不到時改用 weasyprint 或 fpdf2，都沒有時請開啟完整報告用瀏覽器列印。
+- `data/ACDC/` 有資料時才顯示示範病例按鈕。
+- 研究用原型，非醫療器材。候選結果需醫師複核。
+
 ## 權重與資料
 
 - 權重不隨倉庫提供。請用 `cmr train` 自行訓練（設定見 `configs/default.yaml`）；最終模型在 ACDC 測試集的逐體積平均 Dice 為 0.913（3 個種子）。

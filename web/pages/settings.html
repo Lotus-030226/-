@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="zh-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title data-i18n="title.settings"></title>
+<script src="/static/js/boot.js"></script>
+<link rel="stylesheet" href="/static/css/app.css">
+<script defer src="/static/js/i18n.js"></script>
+<script defer src="/static/js/common.js"></script>
+<script defer src="/static/js/settings.js"></script>
+</head>
+<body data-page="settings">
+<a class="skip" href="#main" data-i18n="a11y.skip"></a>
+<div class="shell" id="shell">
+  <div class="canvas">
+    <main id="main" class="page" tabindex="-1">
+      <div class="titlerow">
+        <div>
+          <h1 data-i18n="settings.h1"></h1>
+        </div>
+      </div>
+
+      <div>
+        <section class="set-row" aria-labelledby="aiH2">
+          <div class="label">
+            <h2 id="aiH2" data-i18n="set.ai.h2"></h2>
+          </div>
+          <form class="set-panel" id="aiForm" novalidate>
+            <div class="field">
+              <span class="label" id="modeLabel" data-i18n="set.mode"></span>
+              <div class="seg" role="radiogroup" aria-labelledby="modeLabel" id="modes">
+                <button type="button" role="radio" data-mode="none" data-i18n="mode.none"></button>
+                <button type="button" role="radio" data-mode="omlx" data-i18n="mode.omlx"></button>
+                <button type="button" role="radio" data-mode="ollama" data-i18n="mode.ollama"></button>
+                <button type="button" role="radio" data-mode="gemini" data-i18n="mode.gemini"></button>
+                <button type="button" role="radio" data-mode="custom" data-i18n="mode.custom"></button>
+              </div>
+            </div>
+
+            <div class="stack" data-prov="omlx">
+              <div class="field">
+                <label for="omlx_url" data-i18n="set.url"></label>
+                <input type="url" id="omlx_url" autocomplete="off" spellcheck="false" aria-describedby="omlx_url_hint omlx_url_err">
+                <p class="sub" id="omlx_url_hint" data-i18n="set.url_hint"></p>
+                <p class="field-err" id="omlx_url_err"></p>
+              </div>
+              <div class="field">
+                <span class="label" id="omlx_fmt_l" data-i18n="set.format"></span>
+                <div class="seg" role="radiogroup" aria-labelledby="omlx_fmt_l" id="omlx_fmt">
+                  <button type="button" role="radio" data-fmt="openai" data-i18n="fmt.openai"></button>
+                  <button type="button" role="radio" data-fmt="anthropic" data-i18n="fmt.anthropic"></button>
+                </div>
+                <p class="sub" id="omlx_fmt_hint"></p>
+              </div>
+              <div class="field">
+                <label for="omlx_model" data-i18n="set.model"></label>
+                <input type="text" id="omlx_model" autocomplete="off" spellcheck="false" aria-describedby="omlx_model_err">
+                <p class="field-err" id="omlx_model_err"></p>
+              </div>
+              <div class="field">
+                <label for="omlx_key" data-i18n="set.key_optional"></label>
+                <div class="row2"><input type="password" id="omlx_key" class="keyfield" autocomplete="new-password" spellcheck="false"
+                    data-i18n-attr="placeholder:set.key_ph" aria-describedby="omlx_key_err">
+                  <button type="button" class="btn" data-list="omlx" data-i18n="set.list"></button></div>
+                <p class="field-err" id="omlx_key_err"></p>
+              </div>
+            </div>
+
+            <div class="stack" data-prov="ollama">
+              <div class="field">
+                <label for="ollama_url" data-i18n="set.url"></label>
+                <div class="row2"><input type="url" id="ollama_url" autocomplete="off" spellcheck="false" aria-describedby="ollama_url_hint ollama_url_err">
+                  <button type="button" class="btn" data-list="ollama" data-i18n="set.list"></button></div>
+                <p class="sub" id="ollama_url_hint" data-i18n="set.url_hint"></p>
+                <p class="field-err" id="ollama_url_err"></p>
+              </div>
+              <div class="field">
+                <span class="label" id="ollama_fmt_l" data-i18n="set.format"></span>
+                <div class="seg" role="radiogroup" aria-labelledby="ollama_fmt_l" id="ollama_fmt">
+                  <button type="button" role="radio" data-fmt="openai" data-i18n="fmt.openai"></button>
+                  <button type="button" role="radio" data-fmt="anthropic" data-i18n="fmt.anthropic"></button>
+                </div>
+                <p class="sub" id="ollama_fmt_hint"></p>
+              </div>
+              <div class="field">
+                <label for="ollama_model" data-i18n="set.model"></label>
+                <input type="text" id="ollama_model" autocomplete="off" spellcheck="false" aria-describedby="ollama_model_err">
+                <p class="field-err" id="ollama_model_err"></p>
+              </div>
+            </div>
+
+            <div class="stack" data-prov="gemini">
+              <div class="field">
+                <label for="gemini_model" data-i18n="set.model"></label>
+                <input type="text" id="gemini_model" autocomplete="off" spellcheck="false" aria-describedby="gemini_model_err">
+                <p class="field-err" id="gemini_model_err"></p>
+              </div>
+              <div class="field">
+                <label for="gemini_key" data-i18n="set.key"></label>
+                <div class="row2"><input type="password" id="gemini_key" class="keyfield" autocomplete="new-password" spellcheck="false"
+                    data-i18n-attr="placeholder:set.key_ph" aria-describedby="gemini_key_err">
+                  <button type="button" class="btn" data-list="gemini" data-i18n="set.list"></button></div>
+                <p class="field-err" id="gemini_key_err"></p>
+              </div>
+            </div>
+
+            <div class="stack" data-prov="custom">
+              <div class="field">
+                <label for="custom_url" data-i18n="set.custom_url"></label>
+                <input type="url" id="custom_url" autocomplete="off" spellcheck="false" data-i18n-attr="placeholder:set.custom_url_ph"
+                       aria-describedby="custom_url_hint custom_url_err">
+                <p class="sub" id="custom_url_hint" data-i18n="set.custom_url_hint"></p>
+                <p class="notice" id="custom_cloud" role="note" data-i18n="set.custom_cloud" hidden></p>
+                <p class="field-err" id="custom_url_err"></p>
+              </div>
+              <div class="field">
+                <span class="label" id="custom_fmt_l" data-i18n="set.format"></span>
+                <div class="seg" role="radiogroup" aria-labelledby="custom_fmt_l" id="custom_fmt">
+                  <button type="button" role="radio" data-fmt="openai" data-i18n="fmt.openai"></button>
+                  <button type="button" role="radio" data-fmt="anthropic" data-i18n="fmt.anthropic"></button>
+                </div>
+                <p class="sub" id="custom_fmt_hint"></p>
+              </div>
+              <div class="field">
+                <label for="custom_model" data-i18n="set.model"></label>
+                <input type="text" id="custom_model" autocomplete="off" spellcheck="false" aria-describedby="custom_model_err">
+                <p class="field-err" id="custom_model_err"></p>
+              </div>
+              <div class="field">
+                <label for="custom_key" data-i18n="set.key_optional"></label>
+                <div class="row2"><input type="password" id="custom_key" class="keyfield" autocomplete="new-password" spellcheck="false"
+                    data-i18n-attr="placeholder:set.key_ph" aria-describedby="custom_key_err">
+                  <button type="button" class="btn" data-list="custom" data-i18n="set.list"></button></div>
+                <p class="field-err" id="custom_key_err"></p>
+              </div>
+            </div>
+
+            <div class="field" id="ackBox" hidden>
+              <label class="check"><input type="checkbox" id="cloudAck" aria-describedby="ack_err"><span id="ackText" data-i18n="set.ack"></span></label>
+              <p class="field-err" id="ack_err"></p>
+            </div>
+
+            <details class="adv" id="advBox">
+              <summary data-i18n="set.adv"></summary>
+              <div class="field">
+                <label for="deadline" data-i18n="set.deadline"></label>
+                <div class="unit-wrap narrow"><input type="number" id="deadline" min="60" max="900" step="1" inputmode="numeric"
+                  aria-describedby="deadline_hint deadline_err"><span class="unit" data-i18n="common.sec_unit"></span></div>
+                <p class="sub" id="deadline_hint" data-i18n="set.deadline_hint"></p>
+                <p class="field-err" id="deadline_err"></p>
+              </div>
+            </details>
+
+            <div class="actions end">
+              <button type="button" class="btn" id="btnTest" data-i18n="set.test"></button>
+              <button type="submit" class="btn primary" id="btnSave" data-i18n="set.save"></button>
+            </div>
+            <p class="status-line" id="aiStatus" role="status" aria-live="polite"></p>
+          </form>
+        </section>
+
+        <section class="set-row" aria-labelledby="themeH2">
+          <div class="label">
+            <h2 id="themeH2" data-i18n="set.theme.h2"></h2>
+          </div>
+          <div class="set-panel">
+            <div class="seg" role="radiogroup" aria-labelledby="themeH2" id="themes">
+              <button type="button" role="radio" data-theme-choice="system" data-i18n="theme.system"></button>
+              <button type="button" role="radio" data-theme-choice="light" data-i18n="theme.light"></button>
+              <button type="button" role="radio" data-theme-choice="dark" data-i18n="theme.dark"></button>
+            </div>
+          </div>
+        </section>
+
+        <section class="set-row" aria-labelledby="langH2">
+          <div class="label">
+            <h2 id="langH2" data-i18n="set.lang.h2"></h2>
+            <p data-i18n="set.lang.desc"></p>
+          </div>
+          <div class="set-panel">
+            <div class="seg" role="radiogroup" aria-labelledby="langH2" id="langs">
+              <button type="button" role="radio" data-lang="zh-TW" lang="zh-TW" data-i18n="lang.zh-TW"></button>
+              <button type="button" role="radio" data-lang="en" lang="en" data-i18n="lang.en"></button>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <dialog class="modal" id="modelsDlg" aria-labelledby="modelsT">
+        <div class="modal-head"><h2 id="modelsT" data-i18n="set.models_title"></h2>
+          <button type="button" class="btn ghost icon small" id="modelsClose" data-i18n-attr="aria-label:common.close"></button></div>
+        <p class="small" id="modelsSub"></p>
+        <ul class="model-list" id="modelsList"></ul>
+      </dialog>
+    </main>
+    <footer class="foot" data-i18n="safety.full"></footer>
+  </div>
+</div>
+</body>
+</html>

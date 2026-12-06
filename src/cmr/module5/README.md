@@ -40,7 +40,7 @@ The checks and the team rules did not change. Use `retrieval="dense"` to get the
    are both accepted in the input and in the checks.
 7. The prompt adds rules to the spec section 6 draft: one sentence for the research candidate, fixed sentences
    for the items the system cannot measure and for blocked metrics, and no guideline threshold numbers in the text.
-8. The model is a local oMLX model (spec section 8 says local only). A cloud arm or an arm with thinking on is refused.
+8. The model is a local oMLX model (spec section 8 says local only). A cloud arm or an arm with thinking on is refused. Exception (user decision 2026-12-06): the web app calls `generate(..., allow_cloud=True)` to accept a Gemini API arm, after the free-text scan and consent. The CLI default stays local only.
 9. When `regional.qc_blocked` is true, the regional values do not go into the prompt.
 10. The contradiction rule reads metric directions only from the metric lines of `system_conclusion`.
     The lines 系統標記之異常發現, 分割品質檢查, 疾病分類, 候選排序 and 檢查適應症 give no metric direction,

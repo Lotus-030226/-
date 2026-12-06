@@ -92,6 +92,7 @@ credentials*.json
 *.svg
 *.pdf
 *.html
+!/web/pages/*.html
 *.zip
 *.tar
 *.gz

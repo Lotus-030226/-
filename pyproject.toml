@@ -47,6 +47,10 @@ deid = [
 dicom = [
     "pydicom>=3.0",
 ]
+# Web app (`cmr web`). Optional.
+web = [
+    "flask>=3.0,<4",
+]
 
 [dependency-groups]
 dev = [

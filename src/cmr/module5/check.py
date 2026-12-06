@@ -525,9 +525,10 @@ _DIAGNOSIS_RE = re.compile(
     r"診斷為|確診|患有|罹患|診斷[:：]|診斷是|診斷成立|診斷確立|確定診斷|可診斷|符合.{0,15}診斷|已診斷"
 )
 # Names of diseases. They may stand only in a clause of a research candidate.
+# The plain generic term 心肌病變 is allowed; a typed form (擴張型, 缺血性 and so on) is a disease name.
 _DISEASE_RE = re.compile(
     r"MINF|DCM|HCM|ARVC|ARVD|擴張[型性]心肌病變?|肥厚[型性]心肌病變?|心肌梗[塞死]|高血壓性心臟病|"
-    r"缺血性心臟病|冠心病|心肌缺血|心肌病變?|心肌炎|心臟病|右心室發育不良|hypertensive heart disease|"
+    r"缺血性心臟病|冠心病|心肌缺血|(?<=[型性])心肌病變?|心肌炎|心臟病|右心室發育不良|hypertensive heart disease|"
     r"cardiomyopathy",
     re.IGNORECASE,
 )

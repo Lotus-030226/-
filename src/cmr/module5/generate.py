@@ -23,7 +23,8 @@ logger = logging.getLogger("cmr.module5")
 
 TOP_K = 4
 MAX_ATTEMPTS = 2  # the first call and one retry
-DEADLINE_S = 80.0  # the web page waits at most 90 seconds; this budget covers retrieval and all calls
+DEADLINE_S = 80.0  # default budget (CLI) for retrieval and all calls; the web app passes its own deadline_s
+MIN_DEADLINE_S, MAX_DEADLINE_S = 20.0, 1800.0  # a deadline_s outside this range is refused
 MIN_CALL_S = 10.0  # a call with less time left than this is not started
 RETRY_FACTOR = 1.3  # the retry needs about this many times the time of the first call
 MAX_OUTPUT_TOKENS = 2048
@@ -68,18 +69,30 @@ def _default_client_factory(arm_cfg: dict[str, Any], providers: dict[str, Any], 
     return build_client_for_arm(arm_cfg, providers, defaults)
 
 
-def _check_arm(arm: str, cfg: Mapping[str, Any]) -> tuple[dict[str, Any] | None, str | None]:
-    """Return (arm config, None) for a local oMLX arm with RAG, else (None, reason). Module 5 never uses a cloud arm."""
+CLOUD_ARMS = {("gemini", "gemini_api"), ("openai", "custom_api"), ("anthropic", "custom_api")}
+# Local arms: a loopback server in OpenAI format (omlx, openai) or Anthropic (Claude) format (anthropic).
+LOCAL_PROVIDERS = frozenset({"omlx", "openai", "anthropic"})
+
+
+def _check_arm(arm: str, cfg: Mapping[str, Any], allow_cloud: bool = False) -> tuple[dict[str, Any] | None, str | None]:
+    """Return (arm config, None) for a usable arm with RAG, else (None, reason).
+
+    Default: a local arm only (place local_omlx; OpenAI or Claude format on a loopback server). allow_cloud=True also
+    accepts a Gemini API arm or a custom cloud endpoint arm. Only the web adapter sets it, after its free-text scan
+    and the user's consent (user decision 2026-12-06). The CLI never sets it.
+    """
     arms = cfg.get("arms") or {}
     arm_cfg = arms.get(arm)
     if not isinstance(arm_cfg, Mapping):
         return None, f"arm {arm!r} is not in the config"
     provider = str(arm_cfg.get("provider", "")).strip().lower()
     place = str(arm_cfg.get("place", "")).strip().lower()
-    if provider != "omlx" or place != "local_omlx":
+    local = provider in LOCAL_PROVIDERS and place == "local_omlx"
+    cloud = allow_cloud and (provider, place) in CLOUD_ARMS
+    if not (local or cloud):
         return None, f"arm {arm!r} is not a local oMLX arm (provider={provider!r}, place={place!r}); module 5 is local only"
     if arm_cfg.get("enable_thinking"):
-        return None, f"arm {arm!r} turns thinking on; module 5 needs thinking off (the web page waits 90 seconds)"
+        return None, f"arm {arm!r} turns thinking on; module 5 needs thinking off (the time budget is short)"
     if arm_cfg.get("rag") is not True:
         return None, f"arm {arm!r} has no RAG; module 5 needs retrieval"
     return dict(arm_cfg), None
@@ -161,6 +174,8 @@ def generate(
     config_path: str | Path | None = None,
     debug: bool = False,
     retrieval: str = "hybrid",
+    allow_cloud: bool = False,
+    deadline_s: float | None = None,
 ) -> dict:
     """Write the conclusion and advice draft for one module5_input.
 
@@ -174,6 +189,8 @@ def generate(
     The web adapter must call generate with fixed arguments and must never forward a request parameter
     (debug, arm, index_dir, config_path, retrieval) to it.
     With debug=False (the default) the key is never in the result.
+    allow_cloud=True accepts a Gemini API arm (web adapter only; the default stays local only).
+    deadline_s is the time budget for retrieval and all calls (default DEADLINE_S, the CLI value).
     """
     trace: dict[str, Any] = {}
     try:
@@ -185,6 +202,8 @@ def generate(
             config_path=config_path,
             trace=trace,
             retrieval=retrieval,
+            allow_cloud=allow_cloud,
+            deadline_s=deadline_s,
         )
     except Exception as exc:  # never raise into the web page
         logger.error("module5 generate failed: %s", type(exc).__name__)
@@ -203,10 +222,18 @@ def _generate(
     config_path: str | Path | None,
     trace: dict[str, Any],
     retrieval: str = "hybrid",
+    allow_cloud: bool = False,
+    deadline_s: float | None = None,
 ) -> dict[str, Any]:
     started = _now()
     if not isinstance(module5_input, Mapping):
         return _failed("module5_input 不是物件")
+    try:
+        deadline = DEADLINE_S if deadline_s is None else float(deadline_s)
+    except (TypeError, ValueError):
+        return _failed("deadline_s 不是數字")
+    if not MIN_DEADLINE_S <= deadline <= MAX_DEADLINE_S:
+        return _failed(f"deadline_s 必須介於 {MIN_DEADLINE_S:.0f} 與 {MAX_DEADLINE_S:.0f} 秒")
 
     # 1. Input handling.
     assessable = module5_input.get("assessable")
@@ -221,14 +248,14 @@ def _generate(
     except DeidFailure as exc:
         return _failed(f"輸入無法使用：{exc}")
 
-    # 2. Arm: local oMLX only.
+    # 2. Arm: local oMLX only, unless the web adapter allows a cloud arm.
     from cmr.rag.run import load_arms_config
 
     try:
         cfg = load_arms_config(config_path)
     except (OSError, ValueError) as exc:
         return _failed(f"設定檔無法讀取：{type(exc).__name__}")
-    arm_cfg, reason = _check_arm(str(arm), cfg)
+    arm_cfg, reason = _check_arm(str(arm), cfg, allow_cloud=allow_cloud)
     if arm_cfg is None:
         return _failed(f"拒絕使用此 arm：{reason}")
     defaults = dict(cfg.get("defaults") or {})
@@ -260,7 +287,15 @@ def _generate(
     model_id = str(arm_cfg["model"])
     temperature = float(arm_cfg.get("temperature", defaults.get("temperature", 0.0)))
     max_tokens = min(int(arm_cfg.get("max_tokens", defaults.get("max_tokens", MAX_OUTPUT_TOKENS))), MAX_OUTPUT_TOKENS)
-    model_label = f"{model_id}（oMLX 本機，arm {arm}）"
+    arm_provider = str(arm_cfg.get("provider", "")).strip().lower()
+    arm_place = str(arm_cfg.get("place", "")).strip().lower()
+    if arm_place == "local_omlx":
+        where = {"omlx": "oMLX 本機", "openai": "本機，OpenAI 格式", "anthropic": "本機，Claude 格式"}[arm_provider]
+    elif arm_provider == "gemini":
+        where = "Gemini API 雲端"
+    else:
+        where = "自訂端點 雲端，" + ("OpenAI 格式" if arm_provider == "openai" else "Claude 格式")
+    model_label = f"{model_id}（{where}，arm {arm}）"
     titles = [c["source"] for c in citations]
 
     from cmr.rag.clients import get_registered_salts, get_registered_secrets
@@ -271,12 +306,12 @@ def _generate(
     results: list[dict[str, Any]] = []
     first_call_s = 0.0
     for attempt in range(1, MAX_ATTEMPTS + 1):
-        remaining = DEADLINE_S - (_now() - started)
+        remaining = deadline - (_now() - started)
         needed = MIN_CALL_S if attempt == 1 else max(MIN_CALL_S, RETRY_FACTOR * first_call_s)
         if remaining < needed:
             what = "生成" if attempt == 1 else "重試"
             return _failed(
-                f"時間不足，未{what}（剩 {max(remaining, 0):.0f} 秒，網頁最多等 90 秒）；"
+                f"時間不足，未{what}（剩 {max(remaining, 0):.0f} 秒，時間上限 {deadline:.0f} 秒）；"
                 + ("上一版未通過檢查：" + "、".join(failed_rules(results)) if results else "檢索已用掉大部分時間"),
                 prompt=prompt_text,
                 checks=results,
@@ -296,8 +331,8 @@ def _generate(
         except Exception as exc:
             return _failed(f"LLM 用戶端無法建立：{_short_error(exc)}")
         try:
-            if str(getattr(client, "provider", "omlx")).lower() != "omlx":
-                return _failed("拒絕使用非本機 oMLX 的用戶端")
+            if str(getattr(client, "provider", "omlx")).lower() != arm_provider:
+                return _failed("拒絕使用與 arm 不符的用戶端（預設只用本機模型）")
             call_started = _now()
             try:
                 response = client.generate(prompt, model=model_id, temperature=temperature, max_tokens=max_tokens)

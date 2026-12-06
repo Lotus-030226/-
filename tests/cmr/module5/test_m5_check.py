@@ -4,6 +4,7 @@ from __future__ import annotations
 import pytest
 
 from cmr.module5.check import (
+    check_diagnosis,
     RULES,
     check_banned,
     check_blocked,
@@ -331,3 +332,15 @@ def test_retry_feedback_lists_failed_rules_and_never_a_date(fixture_input):
     assert "no_date" in feedback and "numbers" in feedback and "61.0%" in feedback
     assert "2026" not in feedback
     assert "no_diagnosis" not in feedback
+
+
+@pytest.mark.parametrize("text,ok", [
+    ("針對胸悶評估心肌病變，左心室射出分率偏低。", True),  # the generic term is allowed
+    ("針對心肌病變評估，量測如下。", True),
+    ("本例為缺血性心肌病變。", False),  # a typed form is a disease name
+    ("本例為擴張型心肌病變。", False),
+    ("本例有心臟病。", False),
+    ("本例為心肌炎。", False),
+])
+def test_generic_cardiomyopathy_term_is_allowed_but_typed_names_are_not(text, ok):
+    assert check_diagnosis(text)["ok"] is ok

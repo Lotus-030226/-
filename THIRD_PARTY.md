@@ -4,6 +4,8 @@
 
 程式依賴 PyTorch／torchvision、NumPy、SciPy、nibabel、scikit-learn、pandas、Matplotlib 等；版本見 requirements 檔，第三方依賴保留其原授權。
 
+網頁介面（`web/`）使用 Flask（BSD-3-Clause）、Inter 字型（SIL Open Font License 1.1，全文見 `web/static/fonts/OFL_Inter.txt`）與 Lucide 圖示路徑（ISC 授權）。
+
 ## 程式碼來源聲明
 
 本倉庫的程式碼由作者與協作工具撰寫，沒有直接複製自 GPL、AGPL 或 CC BY-NC-SA 授權的專案（包含官方評估腳本）。引用 MIT、Apache 2.0 或 BSD 授權的第三方套件作為依賴使用。公開前由 `scripts/check_release.py` 檢查，並由人工複核警告項目（清單見 `release/CHECKLIST.md`，該清單不隨公開版本發布）。

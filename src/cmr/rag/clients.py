@@ -1,4 +1,8 @@
-"""LLM HTTP clients (OpenAI-compatible oMLX and Gemini API) with retries, rate limits, and secret redaction."""
+"""LLM HTTP clients with retries, rate limits, and secret redaction.
+
+Formats: OpenAI chat completions (local oMLX, Ollama, or a custom endpoint), Anthropic messages (Claude format,
+local or custom endpoint), and the Gemini REST API. Every client accepts only a sealed DeidentifiedPrompt.
+"""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -23,6 +27,9 @@ logger = logging.getLogger("cmr.rag")
 
 RETRYABLE_STATUS_CODES = frozenset({429, 500, 502, 503, 504})
 RAG_ENV_KEYS = ("GEMINI_API_KEY", "OMLX_API_KEY", "OMLX_BASE_URL", "CMR_RAG_SALT")
+ANTHROPIC_VERSION = "2023-06-01"
+# Places: local_omlx (loopback only), gemini_api (Gemini cloud), custom_api (a cloud endpoint that the user sets, https only).
+CUSTOM_PLACE = "custom_api"
 _GEMINI_MODEL_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 _LOCAL_OMLX_LOOPBACK_HOSTS = frozenset({"127.0.0.1", "::1", "localhost"})
 
@@ -523,6 +530,7 @@ class OpenAICompatClient(_BaseHTTPClient):
         sleeper: Callable[[float], None] = time.sleep,
         http_client: httpx.Client | None = None,
         chat_template_kwargs: dict[str, Any] | None = None,
+        trust_env: bool = False,
     ) -> None:
         self.chat_template_kwargs = dict(chat_template_kwargs) if chat_template_kwargs else None
         # trust_env=False: a shell HTTP_PROXY must never route local oMLX traffic (prompt and key) off the machine.
@@ -536,7 +544,7 @@ class OpenAICompatClient(_BaseHTTPClient):
             clock=clock,
             sleeper=sleeper,
             http_client=http_client,
-            trust_env=False,
+            trust_env=trust_env,
         )
 
     def _headers(self) -> dict[str, str]:
@@ -573,7 +581,7 @@ class OpenAICompatClient(_BaseHTTPClient):
         payload, status, latency_s = self._request_json("POST", url, headers=self._headers(), json_body=body)
         choices = payload.get("choices") or []
         if not choices:
-            raise LLMClientError("omlx response contained no choices")
+            raise LLMClientError(f"{self.provider} response contained no choices")
         first = choices[0] or {}
         message = first.get("message") or {}
         text = str(message.get("content") or "")
@@ -599,6 +607,167 @@ class OpenAICompatClient(_BaseHTTPClient):
         payload, _, _ = self._request_json("GET", url, headers=self._headers())
         data = payload.get("data") or []
         return [str(item["id"]) for item in data if isinstance(item, dict) and item.get("id")]
+
+
+class OpenAIFormatClient(OpenAICompatClient):
+    """OpenAI chat completions format for a custom endpoint (POST /v1/chat/completions, Bearer key).
+
+    It sends no chat_template_kwargs, because a strict server refuses unknown fields.
+    """
+
+    provider = "openai"
+
+    def __init__(self, *, base_url: str, trust_env: bool = False, **kwargs: Any) -> None:
+        kwargs.pop("chat_template_kwargs", None)
+        super().__init__(base_url=base_url, chat_template_kwargs=None, trust_env=trust_env, **kwargs)
+
+
+def _anthropic_url(base_url: str, path: str) -> str:
+    """Return <base>/v1/<path>. A base URL that already ends in /v1 is used as it is."""
+    base = base_url.rstrip("/")
+    if not base.endswith("/v1"):
+        base += "/v1"
+    return f"{base}/{path}"
+
+
+class AnthropicClient(_BaseHTTPClient):
+    """Anthropic messages format (Claude format): POST /v1/messages with x-api-key and anthropic-version.
+
+    The system prompt is a top-level field and max_tokens is required. send_bearer=True also sends the key as a
+    Bearer header; only loopback servers (oMLX, Ollama) get it, because some local servers check only that header.
+    """
+
+    provider = "anthropic"
+
+    def __init__(
+        self,
+        *,
+        base_url: str,
+        api_key: str | None = None,
+        timeout_s: float = 120.0,
+        max_retries: int = 3,
+        backoff_base_s: float = 1.0,
+        min_interval_s: float = 0.0,
+        clock: Callable[[], float] = time.monotonic,
+        sleeper: Callable[[float], None] = time.sleep,
+        http_client: httpx.Client | None = None,
+        trust_env: bool = False,
+        anthropic_version: str = ANTHROPIC_VERSION,
+        send_bearer: bool = False,
+        disable_thinking: bool = False,
+    ) -> None:
+        super().__init__(
+            base_url=base_url,
+            api_key=api_key,
+            timeout_s=timeout_s,
+            max_retries=max_retries,
+            backoff_base_s=backoff_base_s,
+            min_interval_s=min_interval_s,
+            clock=clock,
+            sleeper=sleeper,
+            http_client=http_client,
+            trust_env=trust_env,
+        )
+        self.anthropic_version = str(anthropic_version)
+        self.send_bearer = bool(send_bearer)
+        # Local thinking models spend the whole token cap on thinking blocks, so a local server gets thinking off.
+        self.disable_thinking = bool(disable_thinking)
+
+    def _headers(self) -> dict[str, str]:
+        headers = {"Content-Type": "application/json", "anthropic-version": self.anthropic_version}
+        if self._api_key:
+            headers["x-api-key"] = self._api_key
+            if self.send_bearer:
+                headers["Authorization"] = f"Bearer {self._api_key}"
+        return headers
+
+    def generate(
+        self,
+        prompt: DeidentifiedPrompt,
+        *extra_args: Any,
+        model: str,
+        temperature: float = 0.0,
+        max_tokens: int = 1024,
+    ) -> LLMResponse:
+        if extra_args:
+            raise ValueError(
+                f"{self.provider} client accepts only a single DeidentifiedPrompt created by build_messages"
+            )
+        checked = self._validate_prompt_before_send(prompt)
+        if int(max_tokens) < 1:
+            raise ValueError("max_tokens must be a positive number (the messages format requires it)")
+        body = {
+            "model": model,
+            "max_tokens": int(max_tokens),
+            "system": checked.system_prompt,
+            "messages": [{"role": "user", "content": checked.user_prompt}],
+            "temperature": float(temperature),
+        }
+        if self.disable_thinking:
+            body["thinking"] = {"type": "disabled"}
+        url = _anthropic_url(self.base_url, "messages")
+        payload, status, latency_s = self._request_json("POST", url, headers=self._headers(), json_body=body)
+        if payload.get("type") == "error":
+            raise LLMClientError(f"{self.provider} returned an error object")
+        blocks = payload.get("content")
+        if not isinstance(blocks, list):
+            raise LLMClientError(f"{self.provider} response contained no content")
+        # Only text blocks are the answer. Thinking blocks and tool blocks are not.
+        text = "".join(str(b.get("text", "")) for b in blocks if isinstance(b, dict) and b.get("type") == "text")
+        usage = payload.get("usage") or {}
+        in_tok = usage.get("input_tokens")
+        out_tok = usage.get("output_tokens")
+        total = int(in_tok) + int(out_tok) if in_tok is not None and out_tok is not None else None
+        stop = payload.get("stop_reason")
+        return LLMResponse(
+            text=text,
+            model=str(payload.get("model") or model),
+            provider=self.provider,
+            latency_s=latency_s,
+            input_tokens=int(in_tok) if in_tok is not None else None,
+            output_tokens=int(out_tok) if out_tok is not None else None,
+            total_tokens=total,
+            finish_reason=str(stop) if stop is not None else None,
+            status_code=status,
+        )
+
+    def list_models(self) -> list[str]:
+        """Return the model ids of GET /v1/models. Follow has_more for at most 10 pages."""
+        out: list[str] = []
+        after: str | None = None
+        for _ in range(10):
+            url = _anthropic_url(self.base_url, "models") + "?limit=1000"
+            if after:
+                url += "&after_id=" + quote(after, safe="")
+            payload, _, _ = self._request_json("GET", url, headers=self._headers())
+            data = payload.get("data") or []
+            out += [str(item["id"]) for item in data if isinstance(item, dict) and item.get("id")]
+            after = payload.get("last_id")
+            if not payload.get("has_more") or not after:
+                break
+        return out
+
+
+def validate_custom_base_url(base_url: str) -> bool:
+    """Check the base URL of a custom endpoint. Return True for a loopback URL (local), False for a cloud URL.
+
+    A cloud URL must use https, so the key and the prompt never travel in clear text. Raise ValueError otherwise.
+    """
+    raw = str(base_url or "").strip()
+    try:
+        parsed = urlsplit(raw)
+        host = (parsed.hostname or "").lower()
+        _ = parsed.port
+    except ValueError:
+        raise ValueError("custom endpoint needs a valid http(s) base_url") from None
+    scheme = parsed.scheme.lower()
+    if not host or scheme not in ("http", "https") or parsed.username or parsed.password:
+        raise ValueError("custom endpoint needs a valid http(s) base_url without user info")
+    if host in _LOCAL_OMLX_LOOPBACK_HOSTS:
+        return True
+    if scheme != "https":
+        raise ValueError("a non-loopback custom endpoint must use https")
+    return False
 
 
 class GeminiClient(_BaseHTTPClient):
@@ -788,6 +957,36 @@ def build_client_for_arm(
             http_client=http_client,
             chat_template_kwargs={"enable_thinking": enable_thinking},
         )
+
+    if provider in ("openai", "anthropic"):
+        # OpenAI or Anthropic (Claude) format. place local_omlx: loopback only. place custom_api: https cloud endpoint.
+        default_env = "OPENAI_API_KEY" if provider == "openai" else "ANTHROPIC_API_KEY"
+        key_env = str(pcfg.get("api_key_env", default_env))
+        api_key = resolved_env.get(key_env, "")
+        base_url = str(arm_cfg.get("base_url") or pcfg.get("base_url") or "").strip()
+        if not base_url:
+            raise ValueError(f"provider {provider!r} needs a base_url")
+        if place == "local_omlx":
+            _validate_local_omlx_base_url(base_url)
+            local = True
+        elif place == CUSTOM_PLACE:
+            local = validate_custom_base_url(base_url)
+        else:
+            raise ValueError(f"provider {provider!r} needs place local_omlx or {CUSTOM_PLACE}")
+        common = dict(
+            base_url=base_url,
+            api_key=api_key,
+            timeout_s=timeout_s,
+            max_retries=max_retries,
+            backoff_base_s=backoff_base_s,
+            min_interval_s=min_interval_s,
+            http_client=http_client,
+            # A shell proxy must never carry loopback traffic off the machine.
+            trust_env=not local,
+        )
+        if provider == "openai":
+            return OpenAIFormatClient(**common)
+        return AnthropicClient(**common, send_bearer=local, disable_thinking=local)
 
     raise ValueError(f"Unsupported RAG provider: {provider!r}")
 

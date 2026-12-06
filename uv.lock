@@ -304,6 +304,9 @@ rag = [
     { name = "pypdf" },
     { name = "sentence-transformers" },
 ]
+web = [
+    { name = "flask" },
+]
 
 [package.dev-dependencies]
 dev = [
@@ -312,6 +315,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "flask", marker = "extra == 'web'", specifier = ">=3.0,<4" },
     { name = "httpx", marker = "extra == 'rag'", specifier = ">=0.27,<1.0" },
     { name = "joblib" },
     { name = "matplotlib" },
@@ -339,7 +343,7 @@ requires-dist = [
     { name = "torchvision", marker = "sys_platform == 'linux' or sys_platform == 'win32'", specifier = ">=0.22,<0.27", index = "https://download.pytorch.org/whl/cu128" },
     { name = "tqdm" },
 ]
-provides-extras = ["cuda", "rag", "deid", "dicom"]
+provides-extras = ["cuda", "rag", "deid", "dicom", "web"]
 
 [package.metadata.requires-dev]
 dev = [{ name = "pytest" }]

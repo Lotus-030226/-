@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title data-i18n="title.result"></title>
+<script src="/static/js/boot.js"></script>
+<link rel="stylesheet" href="/static/css/app.css">
+<script defer src="/static/js/i18n.js"></script>
+<script defer src="/static/js/common.js"></script>
+<script defer src="/static/js/result.js"></script>
+</head>
+<body data-page="result">
+<a class="skip" href="#main" data-i18n="a11y.skip"></a>
+<div class="shell" id="shell">
+  <div class="canvas">
+    <main id="main" class="page" tabindex="-1">
+      <div class="titlerow">
+        <div>
+          <h1 data-i18n="result.h1"></h1>
+          <p class="lead num" id="caseLine"></p>
+        </div>
+        <ol class="flow" id="flow" data-i18n-attr="aria-label:flow.label">
+          <li class="done"><span data-i18n="flow.1"></span></li>
+          <li id="flow2" aria-current="step"><span data-i18n="flow.2"></span></li>
+          <li id="flow3"><span data-i18n="flow.3"></span></li>
+        </ol>
+      </div>
+
+      <div id="pageError" hidden></div>
+
+      <section class="panel" id="progressPanel" aria-labelledby="progH2" hidden>
+        <div class="prog-top">
+          <div>
+            <h2 id="progH2" class="small" data-i18n="progress.h2"></h2>
+            <p class="prog-state" id="progState" aria-live="polite"></p>
+          </div>
+          <p class="num muted" id="progTime"></p>
+        </div>
+        <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="progBar"
+             data-i18n-attr="aria-label:progress.h2"><i></i></div>
+        <p class="notice" id="progNote" role="status" hidden></p>
+        <details class="stepsbox" id="stepsBox" open><summary id="stepsSum"></summary>
+          <ol class="steps" id="stepList"></ol></details>
+        <div id="progError" style="margin-top:14px" hidden></div>
+      </section>
+
+      <div id="resultBody" class="stack" hidden></div>
+    </main>
+    <footer class="foot" data-i18n="safety.full"></footer>
+  </div>
+</div>
+</body>
+</html>

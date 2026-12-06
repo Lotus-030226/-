@@ -126,15 +126,21 @@ def check_input(path: Path | str, limits: dict[str, Any]) -> dict[str, Any]:
 class _StepLog:
     """Record step name, status and seconds. Details hold fixed codes only."""
 
-    def __init__(self) -> None:
+    def __init__(self, on_step: Callable[[dict[str, Any]], None] | None = None) -> None:
         self.steps: list[dict[str, Any]] = []
         self._t0 = time.perf_counter()
+        self._on_step = on_step
 
     def add(self, name: str, status: str, seconds: float, detail: str | None = None) -> None:
         item: dict[str, Any] = {"step": name, "status": status, "seconds": round(seconds, 3)}
         if detail:
             item["detail"] = detail
         self.steps.append(item)
+        if self._on_step is not None:
+            try:
+                self._on_step(dict(item))
+            except Exception:  # a progress listener must never stop the run
+                pass
 
     def run(self, name: str, fn: Callable[[], Any]) -> Any:
         t = time.perf_counter()
@@ -439,8 +445,12 @@ def run_diagnose(
     embedder: Any = None,
     vector_index: Any = None,
     device: str | None = None,
+    on_step: Callable[[dict[str, Any]], None] | None = None,
 ) -> dict[str, Any]:
-    """Run the whole chain and write all files under out_dir. Return the report dict."""
+    """Run the whole chain and write all files under out_dir. Return the report dict.
+
+    on_step gets a copy of each step record (step, status, seconds, detail) when the step ends.
+    """
     cfg = config if config is not None else load_diagnose_config()
     arm_name = (arm if arm is not None else str(cfg.get("arm", "D"))).strip()
     use_ai = arm_name.lower() != "none"
@@ -448,7 +458,7 @@ def run_diagnose(
     if postproc_mode not in ("lcc3d", "none"):
         raise ValueError("postproc must be lcc3d or none")
 
-    log = _StepLog()
+    log = _StepLog(on_step)
     info = log.run("input_check", lambda: check_input(input_path, cfg.get("input") or {}))
     if is_acdc_case(Path(input_path)) and not re.fullmatch(r"patient\d{3}", Path(input_path).resolve().name):
         # The folder name becomes the case id, so only the public ACDC pattern is allowed.

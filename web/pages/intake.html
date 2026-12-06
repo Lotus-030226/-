@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="zh-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title data-i18n="title.intake"></title>
+<script src="/static/js/boot.js"></script>
+<link rel="stylesheet" href="/static/css/app.css">
+<script defer src="/static/js/i18n.js"></script>
+<script defer src="/static/js/common.js"></script>
+<script defer src="/static/js/intake.js"></script>
+</head>
+<body data-page="intake">
+<a class="skip" href="#main" data-i18n="a11y.skip"></a>
+<div class="shell" id="shell">
+  <div class="canvas">
+    <main id="main" class="page" tabindex="-1">
+      <div class="titlerow">
+        <div class="h1row">
+          <h1 data-i18n="intake.h1"></h1>
+          <span class="tip-wrap">
+            <button type="button" class="btn ghost icon small info-btn" id="infoBtn" aria-describedby="infoTip"
+                    data-i18n-attr="aria-label:intake.info_label"></button>
+            <span class="tooltip" role="tooltip" id="infoTip" data-i18n="intake.tip" hidden></span>
+          </span>
+        </div>
+        <ol class="flow" data-i18n-attr="aria-label:flow.label">
+          <li aria-current="step"><span data-i18n="flow.1"></span></li>
+          <li><span data-i18n="flow.2"></span></li>
+          <li><span data-i18n="flow.3"></span></li>
+        </ol>
+      </div>
+
+      <form id="intakeForm" class="grid2" novalidate>
+        <section class="panel" aria-labelledby="formH2">
+          <div class="panel-head">
+            <h2 id="formH2" data-i18n="form.h2"></h2>
+            <span class="aside"><span class="req" aria-hidden="true">*</span> <span data-i18n="form.req_note"></span></span>
+          </div>
+          <div class="form">
+            <div class="field" data-field="id">
+              <label for="f_id"><span data-i18n="f.id"></span><span class="req" aria-hidden="true">*</span></label>
+              <input type="text" id="f_id" name="id" maxlength="64" autocomplete="off" spellcheck="false" required
+                     aria-describedby="e_id">
+              <p class="field-err" id="e_id"></p>
+            </div>
+            <div class="field" data-field="name">
+              <label for="f_name"><span data-i18n="f.name"></span><span class="req" aria-hidden="true">*</span></label>
+              <input type="text" id="f_name" name="name" maxlength="50" autocomplete="off" spellcheck="false" required
+                     aria-describedby="e_name">
+              <p class="field-err" id="e_name"></p>
+            </div>
+            <div class="field" data-field="sex">
+              <label for="f_sex"><span data-i18n="f.sex"></span><span class="req" aria-hidden="true">*</span></label>
+              <select id="f_sex" name="sex" required aria-describedby="e_sex">
+                <option value="" data-i18n="f.sex_choose"></option>
+                <option value="男" data-i18n="f.sex_m"></option>
+                <option value="女" data-i18n="f.sex_f"></option>
+              </select>
+              <p class="field-err" id="e_sex"></p>
+            </div>
+            <div class="field" data-field="birthdate">
+              <label for="f_birthdate"><span data-i18n="f.birthdate"></span><span class="req" aria-hidden="true">*</span></label>
+              <input type="date" id="f_birthdate" name="birthdate" required min="1900-01-01"
+                     aria-describedby="h_birthdate e_birthdate">
+              <p class="sub" id="h_birthdate" aria-live="polite"><span id="ageText" data-i18n="f.adult"></span></p>
+              <p class="field-err" id="e_birthdate"></p>
+            </div>
+            <div class="field" data-field="height_cm">
+              <label for="f_height"><span data-i18n="f.height"></span><span class="opt" data-i18n="common.optional"></span></label>
+              <div class="unit-wrap"><input type="number" id="f_height" name="height_cm" min="50" max="250" step="0.1"
+                inputmode="decimal" aria-describedby="h_hw e_height_cm"><span class="unit">cm</span></div>
+              <p class="field-err" id="e_height_cm"></p>
+            </div>
+            <div class="field" data-field="weight_kg">
+              <label for="f_weight"><span data-i18n="f.weight"></span><span class="opt" data-i18n="common.optional"></span></label>
+              <div class="unit-wrap"><input type="number" id="f_weight" name="weight_kg" min="10" max="300" step="0.1"
+                inputmode="decimal" aria-describedby="h_hw e_weight_kg"><span class="unit">kg</span></div>
+              <p class="field-err" id="e_weight_kg"></p>
+            </div>
+            <div class="full">
+              <div class="calc" aria-live="polite">
+                <span class="small" data-i18n="f.bsa"></span>
+                <span><b class="num" id="bsaVal">—</b> <span class="small">m²</span></span>
+              </div>
+              <p class="hint" id="h_hw" data-i18n="f.hw_demo" hidden></p>
+            </div>
+            <div class="field" data-field="bp">
+              <label for="f_bp"><span data-i18n="f.bp"></span><span class="req" aria-hidden="true">*</span></label>
+              <div class="unit-wrap"><input type="text" id="f_bp" name="bp" maxlength="7" inputmode="numeric" autocomplete="off"
+                required data-i18n-attr="placeholder:f.bp_ph" aria-describedby="e_bp"><span class="unit">mmHg</span></div>
+              <p class="field-err" id="e_bp"></p>
+            </div>
+            <div class="field" data-field="hr">
+              <label for="f_hr"><span data-i18n="f.hr"></span><span class="req" aria-hidden="true">*</span></label>
+              <div class="unit-wrap"><input type="number" id="f_hr" name="hr" min="20" max="250" step="1" inputmode="numeric"
+                required aria-describedby="e_hr"><span class="unit">bpm</span></div>
+              <p class="field-err" id="e_hr"></p>
+            </div>
+            <div class="field full" data-field="indication">
+              <label for="f_indication"><span data-i18n="f.indication"></span><span class="opt" data-i18n="common.optional"></span></label>
+              <input type="text" id="f_indication" name="indication" maxlength="100" autocomplete="off"
+                     data-i18n-attr="placeholder:f.indication_ph" aria-describedby="h_indication e_indication">
+              <div class="actions" style="justify-content:space-between">
+                <p class="sub" id="h_indication" data-i18n="f.noid"></p>
+                <p class="counter num" id="c_indication" aria-live="off"></p>
+              </div>
+              <p class="field-err" id="e_indication"></p>
+            </div>
+            <fieldset class="field full" data-field="history" style="border:0;margin:0;padding:0">
+              <legend class="label" style="padding:0;margin-bottom:6px"><span data-i18n="f.history"></span><span class="opt" data-i18n="common.optional"></span></legend>
+              <div class="chips" id="historyChips"></div>
+              <label for="f_history_other" class="sub" style="margin-top:6px" data-i18n="f.history_other"></label>
+              <textarea id="f_history_other" maxlength="300" rows="2" aria-describedby="h_history e_history"></textarea>
+              <div class="actions" style="justify-content:space-between">
+                <p class="sub" id="h_history" data-i18n="f.noid"></p>
+                <p class="counter num" id="c_history"></p>
+              </div>
+              <p class="field-err" id="e_history"></p>
+            </fieldset>
+            <div class="field full notice" data-field="cloud_consent" id="cloudBox" role="note" hidden>
+              <p id="cloudNotice" data-i18n="cloud.notice"></p>
+              <label class="check"><input type="checkbox" id="f_cloud_consent" value="1" aria-describedby="e_cloud_consent"><span data-i18n="cloud.consent"></span></label>
+              <p class="field-err" id="e_cloud_consent"></p>
+            </div>
+          </div>
+        </section>
+
+        <div class="stack sticky">
+          <section class="panel" aria-labelledby="upH2">
+            <div class="panel-head"><h2 id="upH2"><span data-i18n="upload.h2"></span><span class="req" aria-hidden="true">*</span></h2></div>
+            <div class="drop" id="drop" role="button" tabindex="0" aria-describedby="upTypes e_files">
+              <span aria-hidden="true" id="dropIcon"></span>
+              <span class="big" data-i18n="upload.drop"></span>
+              <span class="small" id="upTypes"></span>
+            </div>
+            <input type="file" id="fileInput" multiple hidden accept=".zip,.dcm,.ima,.nii,.gz,application/zip,application/dicom">
+            <input type="file" id="folderInput" webkitdirectory multiple hidden>
+            <div class="actions" style="margin-top:10px">
+              <button type="button" class="btn small" id="pickFiles"><span id="icFiles" aria-hidden="true"></span><span data-i18n="upload.files"></span></button>
+              <button type="button" class="btn small" id="pickFolder"><span id="icFolder" aria-hidden="true"></span><span data-i18n="upload.folder"></span></button>
+              <button type="button" class="btn small" id="demoBtn" data-i18n="demo.button"></button>
+            </div>
+            <p class="field-err" id="e_files" style="margin-top:8px"></p>
+            <div id="fileArea" style="margin-top:12px" aria-live="polite"></div>
+            <div id="framePicker" class="frames" aria-live="polite" hidden></div>
+            <div class="submit-area">
+              <div class="errbox" id="formStatus" role="alert" hidden></div>
+              <div class="actions end">
+                <button type="button" class="btn ghost" id="clearBtn" data-i18n="btn.clear"></button>
+                <button type="submit" class="btn primary" id="submitBtn" data-i18n="btn.submit"></button>
+              </div>
+            </div>
+          </section>
+        </div>
+      </form>
+    </main>
+    <footer class="foot" data-i18n="safety.full"></footer>
+  </div>
+</div>
+</body>
+</html>

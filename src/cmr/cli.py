@@ -1,4 +1,4 @@
-"""Single CLI entry point: cmr preprocess | train | tune | evaluate | fit-classifier | predict | tracking | compare | export | analyze-groups | rag."""
+"""Single CLI entry point: cmr preprocess | train | tune | evaluate | fit-classifier | predict | diagnose | web | tracking | compare | export | analyze-groups | rag."""
 from __future__ import annotations
 
 import argparse
@@ -196,6 +196,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_dx.add_argument("--diagnose-config", type=Path, default=None, help="Path to diagnose.yaml")
     p_dx.add_argument("--device", default=None, help="Device override (cuda, mps, cpu)")
     p_dx.add_argument("--orientation-guard", choices=("auto", "on", "off"), default="auto")
+
+    # cmr web
+    p_web = sub.add_parser("web", help="Serve the web app (upload, progress, draft report, LLM settings)")
+    p_web.add_argument("--host", default="127.0.0.1", help="Bind address (default 127.0.0.1)")
+    p_web.add_argument("--port", type=int, default=8786, help="Port (default 8786)")
 
     # cmr tracking status|sync|ui
     p_trk = sub.add_parser("tracking", help="Inspect, sync, or browse the MLflow tracking store")
@@ -696,6 +701,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 2
         print(f"diagnose {report['case_id']}: {report['status']} -> {args.out}")
         return {"not_reliable": 3, "needs_review": 4, "error": 4}.get(report["status"], 0)
+
+    if args.command == "web":
+        from cmr.web import serve
+
+        serve(host=args.host, port=args.port)
+        return 0
 
     if args.command == "tracking":
         t_root = tracking_root()
