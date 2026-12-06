@@ -86,6 +86,25 @@ scripts/web.sh status    # 查看狀態
 scripts/web.sh stop      # 停止
 ```
 
+### 第一次使用（從 GitHub 取得程式後）
+
+倉庫不含權重、指引與索引，網頁要先備齊下列項目。缺權重時分析會失敗；缺索引時只有第四節不產生。
+
+1. 安裝 [uv](https://docs.astral.sh/uv/)（Python 3.12 以上），在專案根目錄執行上面的 `uv sync --extra web --extra rag --extra dicom`。
+2. 權重放進 `checkpoints/`（向專案負責人取得，或用 `cmr train`、`cmr fit-classifier` 自行訓練）：
+   - `unet2d-20261028.pt`：分割模型。
+   - `disease-classifier.joblib`：疾病候選模型。
+   - 檔名可在 `configs/` 內的設定更改。
+3. 指引索引（第四節的檢索用）：自行取得 ESC／AHA／SCMR 指引 PDF，放進 `data/rag/corpus/`，執行 `uv run --extra rag cmr rag build-index --embedding-device mps`（非 Mac 改 `cpu` 或 `cuda`）。第一次會從 Hugging Face 下載嵌入模型 `BAAI/bge-m3`（約 2 GB，需要網路）。沒有索引時第四節無法產生，其餘報告照常。
+4. 啟動 `scripts/web.sh start`，開啟 http://127.0.0.1:8786 。`web.sh` 是 bash 指令稿；沒有 bash 時直接執行 `uv run cmr web`。
+5. 到「設定」頁選語言模型（可略過，選「不使用 AI」即可看到完整的數值與圖）：
+   - oMLX：先在本機啟動 oMLX 並載入模型，網址通常是 `http://127.0.0.1:8000/v1`，填入 API 金鑰後按「列出模型」選模型，再按「測試連線」。API 格式選 OpenAI 或 Claude（Anthropic）。
+   - Ollama：先 `ollama serve` 並下載模型，網址 `http://127.0.0.1:11434`。
+   - Gemini API：填入自己的金鑰（只存在本機 `outputs/web/settings.json`）。
+   - 本機網址只允許 127.0.0.1 與 localhost。
+6. 試跑：沒有影像時，把 ACDC 放在 `data/ACDC/`（自行下載，見下方授權），頁面會出現示範病例按鈕。
+7. 第四節是否通過檢查取決於模型，小模型可能多次被擋；失敗時報告會寫明原因，其餘內容不受影響。可在設定頁調整等待時間（預設 300 秒）。
+
 - 直接在專案環境執行（`uv run cmr web`），Mac 上用 MPS。只綁 `127.0.0.1`，預設埠 8786（`CMR_WEB_PORT` 可改）。pid 檔與紀錄在 `outputs/web/`。
 - 所有數值與圖都來自分析流程（`cmr diagnose` 的輸出檔）。語言模型只寫報告第四節「結論與建議」的文字（`cmr.module5.generate`，混合檢索）。
 - 「設定」頁：
