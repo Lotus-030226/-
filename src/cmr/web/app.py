@@ -157,6 +157,7 @@ def create_app(
             "mode": cur["mode"], "model": None if arm is None else arm["model"], "arm_name": st.arm_name_for(cur),
             "arm": arm, "arms": arms, "client_factory": st.make_client_factory(cur), "cloud": st.is_cloud(cur),
             "deadline_s": None if arm is None else st.deadline_of(cur),
+            "max_tokens": None if arm is None else st.max_tokens_of(cur),
         }
 
     idx = Path(dcfg.get("index_dir", "data/rag/index"))

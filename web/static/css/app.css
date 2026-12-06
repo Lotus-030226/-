@@ -137,7 +137,7 @@ input:focus,select:focus,textarea:focus{outline:none;box-shadow:inset 0 0 0 1px 
 .unit-wrap{position:relative}
 .unit-wrap input{padding-right:52px}
 .unit-wrap .unit{position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:13px;pointer-events:none}
-.field .sub{font-size:var(--fs-small);color:var(--muted)}
+.field .sub{font-size:var(--fs-small);color:var(--muted);white-space:pre-line}
 .field .sub.live{color:var(--text)}
 .field-err{display:flex;gap:6px;align-items:flex-start;font-size:13px;color:var(--negative)}
 .field-err:empty{display:none}
@@ -192,11 +192,6 @@ table.data tr:last-child td{border-bottom:0}
 .slist .warn .ico{color:var(--pill-warning-ink)}
 .slist .bad .ico{color:var(--negative)}
 .slist .note{display:block;font-size:var(--fs-small);color:var(--muted);margin-top:2px;white-space:pre-line}
-details.na summary{cursor:pointer;list-style:none;display:flex;gap:6px;align-items:center}
-details.na summary::-webkit-details-marker{display:none}
-details.na summary::before{content:"";width:6px;height:6px;border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);transform:rotate(-45deg);transition:transform .15s}
-details.na[open] summary::before{transform:rotate(45deg)}
-details.na p{font-size:var(--fs-small);color:var(--muted);margin:4px 0 0 12px}
 
 /* progress */
 .prog-top{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px}
@@ -236,7 +231,12 @@ details.stepsbox summary{cursor:pointer;font-size:13px;color:var(--muted);margin
 .tag{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:999px;background:var(--pill-warning-bg);color:var(--pill-warning-ink);font-size:var(--fs-small);white-space:nowrap}
 
 /* module 5 text */
-.m5text{white-space:pre-wrap;background:var(--raised);border-radius:var(--radius-control);padding:14px 16px;line-height:1.7}
+.m5text{background:var(--raised);border-radius:var(--radius-control);padding:14px 16px;line-height:1.7}
+.m5text .m5h{margin:14px 0 4px;font-size:var(--fs-body);font-weight:600}
+.m5text .m5h:first-child{margin-top:0}
+.m5text p{margin:4px 0}
+.m5text ul.m5ul{margin:4px 0 8px;padding-left:20px}
+.m5text ul.m5ul li{margin:3px 0}
 .cites{margin:6px 0 0;padding-left:18px;font-size:13px;color:var(--muted)}
 .summary{white-space:pre-line;font-size:13px;line-height:1.7}
 

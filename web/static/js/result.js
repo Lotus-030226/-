@@ -48,23 +48,6 @@ function renderTime() {
   if (!job) return;
   const ended = job.status === "done" || job.status === "failed";
   $("#progTime").textContent = t(ended ? "progress.total" : "progress.elapsed", { t: fmtDuration(elapsedSeconds()) });
-  renderSlowNote();
-}
-
-/* Module 5 waits for the language model up to the deadline of the settings (default 300 s). After 30 s a note
-   says that the model is slow and how long the page waits. */
-const SLOW_AFTER_S = 30;
-function renderSlowNote() {
-  const el = $("#progNote");
-  if (!el) return;
-  const m5done = (job.steps || []).some((x) => x.step === "module5");
-  const start = Date.parse(job.module5_started_at || "");
-  const waited = Number.isNaN(start) ? 0 : (Date.now() - start) / 1000;
-  const show = job.status === "running" && !m5done && waited >= SLOW_AFTER_S && job.deadline_s;
-  el.hidden = !show;
-  if (show) {
-    el.textContent = t("progress.slow", { t: fmtDuration(waited), max: fmtDuration(job.deadline_s) });
-  }
 }
 
 function stepStatusClass(st) {
@@ -230,11 +213,8 @@ function statusList(r) {
   const m5 = r.module5_output || {};
   const m5key = { done: "st.m5_done", skipped: "st.m5_skipped", failed: "st.m5_failed" }[m5.status] || "st.m5_failed";
   add(m5.status === "done" ? "ok" : m5.status === "skipped" ? "warn" : "bad", m5key, null, m5.status === "done" ? "" : m5.note);
-  const na = r.not_assessed || [];
-  const naHtml = na.length ? `<details class="na" style="margin-top:10px"><summary>${esc(t("sec.na", { n: na.length }))}</summary>
-    ${na.map((x) => `<p lang="zh-TW"><b>${esc(x.item)}</b> <span class="num">SCMR ${esc(x.scmr)}</span> · ${esc(x.text)}</p>`).join("")}</details>` : "";
   return `<section class="panel" aria-labelledby="h_status"><div class="panel-head"><h2 id="h_status">${esc(t("sec.status"))}</h2></div>
-    <ul class="slist">${items.join("")}</ul>${naHtml}</section>`;
+    <ul class="slist">${items.join("")}</ul></section>`;
 }
 
 function reviewPanel() {
@@ -244,8 +224,7 @@ function reviewPanel() {
     ? `<a class="btn${name === "report.html" ? " primary" : ""}" href="${esc(files[name])}${dl ? "?download=1" : ""}"${name === "report.html" ? ' target="_blank" rel="noopener"' : ""}${disabled} data-gated>${icon(ico)}<span>${esc(t(key))}</span></a>`
     : "";
   return `<section class="panel" aria-labelledby="h_review"><div class="panel-head"><h2 id="h_review">${esc(t("sec.review"))}</h2></div>
-    <label class="check"><input type="checkbox" id="reviewChk"${reviewed ? " checked" : ""} aria-describedby="reviewNote"><span>${esc(t("review.check"))}</span></label>
-    <p class="hint" id="reviewNote">${esc(t("review.note"))} ${esc(t("review.hint"))}</p>
+    <label class="check"><input type="checkbox" id="reviewChk"${reviewed ? " checked" : ""}><span>${esc(t("review.check"))}</span></label>
     <div class="actions" style="margin-top:12px">${link("report.html", "btn.report", "file", false)}${link("report.pdf", "btn.pdf", "download", true)}
       ${link("report.md", "btn.md", "download", true)}${link("report.json", "btn.json", "download", true)}</div>
     ${files["report.pdf"] ? "" : `<p class="hint">${esc(t("pdf.none"))}</p>`}</section>`;
@@ -362,13 +341,21 @@ function citeText(c) {
   return JSON.stringify(c);
 }
 
+/* Show the module 5 text as headed parts and lists (text_blocks from the server); fall back to the raw text. */
+function m5Html(m5) {
+  if (!Array.isArray(m5.text_blocks) || !m5.text_blocks.length) return esc(m5.text);
+  return m5.text_blocks.map((b) => b.type === "h" ? `<h4 class="m5h">${esc(b.text)}</h4>`
+    : b.type === "ul" ? `<ul class="m5ul">${(b.items || []).map((i) => `<li>${esc(i)}</li>`).join("")}</ul>`
+    : `<p>${esc(b.text)}</p>`).join("");
+}
+
 function m5Panel(r) {
   const m5 = r.module5_output;
   let body;
   if (!m5) body = `<p class="empty">${esc(t("m5.none"))}</p>`;
   else if (m5.status === "done" && m5.text) {
     body = `<div class="notice" role="note">${esc(t("m5.disclaimer"))}</div>
-      <div class="m5text" lang="zh-TW" style="margin-top:10px">${esc(m5.text)}</div>
+      <div class="m5text" lang="zh-TW" style="margin-top:10px">${m5Html(m5)}</div>
       ${(m5.citations || []).length ? `<h3 style="margin-top:12px">${esc(t("m5.cites"))}</h3><ol class="cites">${m5.citations.map((c) => `<li>${esc(citeText(c))}</li>`).join("")}</ol>` : ""}
       ${m5.model ? `<p class="hint">${esc(t("m5.model"))}: <span class="num">${esc(m5.model)}</span></p>` : ""}`;
   } else {

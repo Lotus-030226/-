@@ -53,7 +53,7 @@ function setStatus(kind, key, params) {
 }
 
 const FIELD_ERRS = ["omlx_url_err", "omlx_model_err", "omlx_key_err", "ollama_url_err", "ollama_model_err",
-  "gemini_model_err", "gemini_key_err", "custom_url_err", "custom_model_err", "custom_key_err", "ack_err", "deadline_err"];
+  "gemini_model_err", "gemini_key_err", "custom_url_err", "custom_model_err", "custom_key_err", "ack_err", "deadline_err", "maxtok_err"];
 function clearFieldErrors() {
   FIELD_ERRS.forEach((id) => { const el = $("#" + id); el.textContent = ""; delete el.dataset.key; });
   $$("#aiForm [aria-invalid]").forEach((el) => el.removeAttribute("aria-invalid"));
@@ -79,8 +79,9 @@ function showServerError(err) {
   else if (key === "gemini_key_required") target = "gemini_key_err";
   else if (key === "ack_required" || key === "ack_required_custom") target = "ack_err";
   else if (key === "deadline_range") target = "deadline_err";
+  else if (key === "tokens_range") target = "maxtok_err";
   if (target && hasKey("srv." + key)) {
-    if (target === "deadline_err") $("#advBox").open = true;
+    if (target === "deadline_err" || target === "maxtok_err") $("#advBox").open = true;
     fieldError(target, "srv." + key, { ...p, label: t("set.url") });
     setStatus(null);
     const input = $("#" + target.replace(/_err$/, "")) || $("#cloudAck");
@@ -176,6 +177,7 @@ function fill(s) {
   $("#custom_url").value = s.custom.base_url;
   $("#custom_model").value = s.custom.model;
   $("#deadline").value = s.advanced.llm_deadline_s;
+  $("#maxtok").value = s.advanced.llm_max_tokens;
   FMT_PROVS.forEach((p) => selectFormat(p, s[p].format || "openai"));
   KEY_PROVS.forEach(showMask);
   $("#cloudAck").checked = false;
@@ -195,7 +197,10 @@ function body() {
     if (v !== undefined) b[p].api_key = v;   // "" removes the stored key
   });
   const dl = $("#deadline").value.trim();
-  if (dl) b.advanced = { llm_deadline_s: Number(dl) };
+  const mt = $("#maxtok").value.trim();
+  if (dl || mt) b.advanced = {};
+  if (dl) b.advanced.llm_deadline_s = Number(dl);
+  if (mt) b.advanced.llm_max_tokens = Number(mt);
   return b;
 }
 
@@ -210,6 +215,8 @@ function localErrors(b) {
   }
   const dl = Number($("#deadline").value);
   if (mode !== "none" && !(Number.isInteger(dl) && dl >= 60 && dl <= 900)) errs.push(["deadline_err", "srv.deadline_range"]);
+  const mt = Number($("#maxtok").value);
+  if (mode !== "none" && !(Number.isInteger(mt) && mt >= 512 && mt <= 8192)) errs.push(["maxtok_err", "srv.tokens_range"]);
   const needAck = Boolean(gemKey) || (mode === "gemini" && current.mode !== "gemini")
     || (mode === "custom" && customIsCloud() && (current.mode !== "custom" || current.custom.base_url !== b.custom.base_url || current.custom.local !== false));
   if (needAck && !$("#cloudAck").checked) errs.push(["ack_err", mode === "custom" ? "srv.ack_required_custom" : "srv.ack_required"]);
@@ -222,8 +229,8 @@ async function save(e) {
   const b = body();
   const errs = localErrors(b);
   if (errs.length) {
-    errs.forEach(([id, key]) => fieldError(id, key, { min: 60, max: 900 }));
-    if (errs.some(([id]) => id === "deadline_err")) $("#advBox").open = true;
+    errs.forEach(([id, key]) => fieldError(id, key, id === "maxtok_err" ? { min: 512, max: 8192 } : { min: 60, max: 900 }));
+    if (errs.some(([id]) => id === "deadline_err" || id === "maxtok_err")) $("#advBox").open = true;
     const first = $("#" + errs[0][0].replace(/_err$/, "")) || $("#cloudAck");
     first.focus();
     return false;

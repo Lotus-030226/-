@@ -398,3 +398,32 @@ def test_web_passes_the_deadline_to_module5(make_app, setting, expected):
     job = _wait(client, cid)
     assert seen[0]["deadline_s"] == expected and job["deadline_s"] == expected
     assert "allow_cloud" not in seen[0]
+
+
+@pytest.mark.parametrize("setting, expected", [(None, 2048), (4096, 4096)])
+def test_web_passes_max_tokens_to_module5(make_app, setting, expected):
+    seen: list = []
+    client = make_app(generate_fn=_recording_gen(seen)).test_client()
+    body = {"mode": "ollama", "ollama": {"base_url": "http://127.0.0.1:11434", "model": "q"}}
+    if setting is not None:
+        body["advanced"] = {"llm_max_tokens": setting}
+    assert client.put("/api/v1/settings", json=body).status_code == 200
+    _wait(client, _upload(client).get_json()["case_id"])
+    assert seen[0]["max_tokens"] == expected
+
+
+def test_report_shows_the_module5_text_as_headed_parts_and_a_list(make_app):
+    text = ("結論\n針對胸悶評估，左心室射出分率 LVEF 為 22.4 %（參考範圍 51–76%），偏低；左心室心肌質量 LVM 為 178.0 g"
+            "（參考範圍 57–152），偏高；左心室舒張末期容積 LVEDV 為 296.0 mL（參考範圍 83–207），偏高。\n說明\n本結果非診斷。")
+    seen: list = []
+    client = make_app(generate_fn=lambda inp, **kw: {"status": "done", "note": "", "text": text, "citations": [],
+                                                    "model": "m", "prompt": "x", "checks": []}).test_client()
+    assert client.put("/api/v1/settings", json={"mode": "ollama", "ollama": {"base_url": "http://127.0.0.1:11434", "model": "q"}}).status_code == 200
+    cid = _upload(client).get_json()["case_id"]
+    _wait(client, cid)
+    html = client.get(f"/api/v1/cases/{cid}/report.html").get_data(as_text=True)
+    assert html.count('<li>左心室') == 3 and '<h4 class="m5h">結論</h4>' in html
+    md = client.get(f"/api/v1/cases/{cid}/report.md").get_data(as_text=True)
+    assert "> - 左心室射出分率 LVEF 為 22.4 %" in md
+    blocks = client.get(f"/api/v1/cases/{cid}/report.json").get_json()["module5_output"]["text_blocks"]
+    assert [b["type"] for b in blocks] == ["h", "p", "ul", "h", "p"]

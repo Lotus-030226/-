@@ -229,6 +229,8 @@ def run_module5(module5_input: dict[str, Any], llm: dict[str, Any], *, generate_
         kwargs["allow_cloud"] = True
     if llm.get("deadline_s") is not None:
         kwargs["deadline_s"] = float(llm["deadline_s"])
+    if llm.get("max_tokens") is not None:
+        kwargs["max_tokens"] = int(llm["max_tokens"])
     if generate_fn is None:
         from cmr.module5 import generate as generate_fn
     # Fixed arguments only. No request parameter reaches generate().

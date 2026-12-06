@@ -30,6 +30,7 @@ TEMPLATE_ARM = "D"
 GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
 KEY_ENV = "WEB_LLM_API_KEY"  # the key of the current mode goes to the client under this name (never from .env)
 DEADLINE_DEFAULT, DEADLINE_MIN, DEADLINE_MAX = 300, 60, 900  # module 5 time limit of the web app, in seconds
+TOKENS_DEFAULT, TOKENS_MIN, TOKENS_MAX = 2048, 512, 8192  # output cap of one module 5 reply, in tokens
 CLOUD_WARNING = ("Gemini API 是 Google 的雲端服務。此模式會把去識別化的病例摘要送到 Google 以產生第四節；"
                  "檢查適應症與病史只在病例頁勾選同意且通過身分資訊掃描後才送出。")
 CUSTOM_CLOUD_WARNING = ("自訂端點不在這台電腦上，是雲端服務。此模式會把去識別化的病例摘要送到該服務以產生第四節；"
@@ -64,7 +65,7 @@ def default_settings(template_model: str | None = None) -> dict[str, Any]:
         "omlx": {"base_url": f"http://{host}:8000/v1", "model": template_model or "", "api_key": "", "format": "openai"},
         "ollama": {"base_url": f"http://{host}:11434", "model": "", "format": "openai"},
         "custom": {"base_url": "", "model": "", "api_key": "", "format": "openai"},
-        "advanced": {"llm_deadline_s": DEADLINE_DEFAULT},
+        "advanced": {"llm_deadline_s": DEADLINE_DEFAULT, "llm_max_tokens": TOKENS_DEFAULT},
     }
 
 
@@ -98,6 +99,10 @@ def deadline_of(settings: dict[str, Any]) -> int:
     return int((settings.get("advanced") or {}).get("llm_deadline_s") or DEADLINE_DEFAULT)
 
 
+def max_tokens_of(settings: dict[str, Any]) -> int:
+    return int((settings.get("advanced") or {}).get("llm_max_tokens") or TOKENS_DEFAULT)
+
+
 def public_view(settings: dict[str, Any]) -> dict[str, Any]:
     """Return the settings without any key. A key becomes key_set and key_prefix (first 4 characters, long keys only)."""
     out: dict[str, Any] = {"mode": settings["mode"]}
@@ -109,7 +114,8 @@ def public_view(settings: dict[str, Any]) -> dict[str, Any]:
             sec["key_prefix"] = key_prefix(key)
         out[name] = sec
     out["custom"]["local"] = custom_is_local(settings)
-    out["advanced"] = {"llm_deadline_s": deadline_of(settings), "min": DEADLINE_MIN, "max": DEADLINE_MAX}
+    out["advanced"] = {"llm_deadline_s": deadline_of(settings), "min": DEADLINE_MIN, "max": DEADLINE_MAX,
+                       "llm_max_tokens": max_tokens_of(settings), "tokens_min": TOKENS_MIN, "tokens_max": TOKENS_MAX}
     out["cloud"] = is_cloud(settings)
     out["cloud_warning"] = CLOUD_WARNING
     return out
@@ -143,6 +149,18 @@ def check_custom_url(url: str) -> bool:
         return validate_custom_base_url(url)
     except ValueError:
         raise SettingsError("自訂端點網址需為 http(s)；非本機位址必須使用 https", "custom_url_bad") from None
+
+
+def _tokens(value: Any) -> int:
+    try:
+        val = int(value)
+        if isinstance(value, bool) or float(value) != val:
+            raise ValueError
+    except (TypeError, ValueError):
+        raise SettingsError("回覆長度上限需為整數", "tokens_range", min=TOKENS_MIN, max=TOKENS_MAX) from None
+    if not TOKENS_MIN <= val <= TOKENS_MAX:
+        raise SettingsError(f"回覆長度上限需介於 {TOKENS_MIN} 與 {TOKENS_MAX}", "tokens_range", min=TOKENS_MIN, max=TOKENS_MAX)
+    return val
 
 
 def _deadline(value: Any) -> int:
@@ -199,6 +217,8 @@ def merge_update(current: dict[str, Any], body: dict[str, Any], *, require_ack: 
             raise SettingsError("advanced 設定格式不正確", "bad_format", label="advanced")
         if adv.get("llm_deadline_s") is not None:
             new["advanced"]["llm_deadline_s"] = _deadline(adv["llm_deadline_s"])
+        if adv.get("llm_max_tokens") is not None:
+            new["advanced"]["llm_max_tokens"] = _tokens(adv["llm_max_tokens"])
     check_local_url(new["omlx"]["base_url"], "oMLX 網址")
     check_local_url(new["ollama"]["base_url"].rstrip("/") + "/v1", "Ollama 網址")
     if new["custom"]["base_url"]:
@@ -249,6 +269,10 @@ class SettingsStore:
                         data["advanced"]["llm_deadline_s"] = _deadline(adv.get("llm_deadline_s"))
                     except SettingsError:
                         pass  # a bad stored value falls back to the default
+                    try:
+                        data["advanced"]["llm_max_tokens"] = _tokens(adv.get("llm_max_tokens", TOKENS_DEFAULT))
+                    except SettingsError:
+                        pass
         for name in KEY_SECTIONS:
             register_log_secret(data[name].get("api_key") or None)
         return data

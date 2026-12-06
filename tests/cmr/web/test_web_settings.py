@@ -202,3 +202,19 @@ def test_model_list_post_takes_a_draft_key_in_the_body(client, monkeypatch):
     assert r.status_code == 200 and r.get_json()["models"] == ["a", "z"]
     assert seen["env"] == {st.KEY_ENV: "draft-key-0123456789"} and seen["arm"]["provider"] == "anthropic"
     assert client.get("/api/v1/settings").get_json()["omlx"]["key_set"] is False  # nothing was saved
+
+
+@pytest.mark.parametrize("value,ok", [(2048, True), (512, True), (8192, True), (511, False), (8193, False), ("abc", False),
+                                      (1000.5, False)])
+def test_max_tokens_range(client, value, ok):
+    r = _put(client, {"advanced": {"llm_max_tokens": value}})
+    assert (r.status_code == 200) is ok
+    if not ok:
+        assert r.get_json()["error"]["key"] == "tokens_range"
+
+
+def test_max_tokens_default_and_saved_value(client):
+    adv = client.get("/api/v1/settings").get_json()["advanced"]
+    assert adv["llm_max_tokens"] == 2048 and adv["tokens_min"] == 512 and adv["tokens_max"] == 8192
+    assert _put(client, {"advanced": {"llm_max_tokens": 4096}}).status_code == 200
+    assert client.get("/api/v1/settings").get_json()["advanced"]["llm_max_tokens"] == 4096

@@ -27,7 +27,8 @@ DEADLINE_S = 80.0  # default budget (CLI) for retrieval and all calls; the web a
 MIN_DEADLINE_S, MAX_DEADLINE_S = 20.0, 1800.0  # a deadline_s outside this range is refused
 MIN_CALL_S = 10.0  # a call with less time left than this is not started
 RETRY_FACTOR = 1.3  # the retry needs about this many times the time of the first call
-MAX_OUTPUT_TOKENS = 2048
+MAX_OUTPUT_TOKENS = 2048  # default cap of one reply; the web app may pass max_tokens up to MAX_TOKENS_LIMIT
+MIN_TOKENS_LIMIT, MAX_TOKENS_LIMIT = 512, 8192
 DEFAULT_ARM = "D"
 DEFAULT_INDEX_DIR = PROJECT_ROOT / "data" / "rag" / "index"
 
@@ -176,6 +177,7 @@ def generate(
     retrieval: str = "hybrid",
     allow_cloud: bool = False,
     deadline_s: float | None = None,
+    max_tokens: int | None = None,
 ) -> dict:
     """Write the conclusion and advice draft for one module5_input.
 
@@ -191,6 +193,7 @@ def generate(
     With debug=False (the default) the key is never in the result.
     allow_cloud=True accepts a Gemini API arm (web adapter only; the default stays local only).
     deadline_s is the time budget for retrieval and all calls (default DEADLINE_S, the CLI value).
+    max_tokens is the output cap of one reply (default MAX_OUTPUT_TOKENS; range MIN_TOKENS_LIMIT to MAX_TOKENS_LIMIT).
     """
     trace: dict[str, Any] = {}
     try:
@@ -204,6 +207,7 @@ def generate(
             retrieval=retrieval,
             allow_cloud=allow_cloud,
             deadline_s=deadline_s,
+            max_tokens=max_tokens,
         )
     except Exception as exc:  # never raise into the web page
         logger.error("module5 generate failed: %s", type(exc).__name__)
@@ -224,6 +228,7 @@ def _generate(
     retrieval: str = "hybrid",
     allow_cloud: bool = False,
     deadline_s: float | None = None,
+    max_tokens: int | None = None,
 ) -> dict[str, Any]:
     started = _now()
     if not isinstance(module5_input, Mapping):
@@ -234,6 +239,9 @@ def _generate(
         return _failed("deadline_s 不是數字")
     if not MIN_DEADLINE_S <= deadline <= MAX_DEADLINE_S:
         return _failed(f"deadline_s 必須介於 {MIN_DEADLINE_S:.0f} 與 {MAX_DEADLINE_S:.0f} 秒")
+    if max_tokens is not None and (isinstance(max_tokens, bool) or not isinstance(max_tokens, int)
+                                   or not MIN_TOKENS_LIMIT <= max_tokens <= MAX_TOKENS_LIMIT):
+        return _failed(f"max_tokens 必須是 {MIN_TOKENS_LIMIT} 到 {MAX_TOKENS_LIMIT} 的整數")
 
     # 1. Input handling.
     assessable = module5_input.get("assessable")
@@ -286,7 +294,8 @@ def _generate(
     factory = client_factory or _default_client_factory
     model_id = str(arm_cfg["model"])
     temperature = float(arm_cfg.get("temperature", defaults.get("temperature", 0.0)))
-    max_tokens = min(int(arm_cfg.get("max_tokens", defaults.get("max_tokens", MAX_OUTPUT_TOKENS))), MAX_OUTPUT_TOKENS)
+    if max_tokens is None:
+        max_tokens = min(int(arm_cfg.get("max_tokens", defaults.get("max_tokens", MAX_OUTPUT_TOKENS))), MAX_OUTPUT_TOKENS)
     arm_provider = str(arm_cfg.get("provider", "")).strip().lower()
     arm_place = str(arm_cfg.get("place", "")).strip().lower()
     if arm_place == "local_omlx":

@@ -151,3 +151,26 @@ def test_deadline_out_of_range_is_refused(value, fixture_input, index_dir, arms_
     result = generate(fixture_input(A), index_dir=index_dir, client_factory=factory, config_path=arms_config,
                       deadline_s=value)
     assert result["status"] == "failed" and "deadline_s" in result["note"] and built == []
+
+
+@pytest.mark.parametrize("value, sent", [(None, 2048), (4096, 4096), (512, 512), (8192, 8192)])
+def test_max_tokens_parameter_reaches_the_client(value, sent, fixture_input, index_dir, arms_config, fake_client_cls,
+                                                 make_factory):
+    client = fake_client_cls(GOOD_A)
+    seen: list[int] = []
+    orig = client.generate
+    client.generate = lambda prompt, **kw: (seen.append(kw["max_tokens"]), orig(prompt, **kw))[1]
+    factory, _ = make_factory(client)
+    kw = {} if value is None else {"max_tokens": value}
+    result = generate(fixture_input(A), index_dir=index_dir, client_factory=factory, config_path=arms_config, **kw)
+    assert result["status"] == "done", result["note"]
+    assert seen == [sent]
+
+
+@pytest.mark.parametrize("value", [100, 9000, "x", 1.5, True])
+def test_max_tokens_out_of_range_is_refused(value, fixture_input, index_dir, arms_config, fake_client_cls, make_factory):
+    client = fake_client_cls(GOOD_A)
+    factory, built = make_factory(client)
+    result = generate(fixture_input(A), index_dir=index_dir, client_factory=factory, config_path=arms_config,
+                      max_tokens=value)
+    assert result["status"] == "failed" and "max_tokens" in result["note"] and built == []

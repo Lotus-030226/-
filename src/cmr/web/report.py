@@ -24,6 +24,7 @@ from pathlib import Path
 from datetime import datetime
 
 from cmr.module5.prompt import DEFAULT_LIMITATIONS
+from cmr.web import readable
 
 
 SHOW_DERIVED_METRICS = True
@@ -32,8 +33,6 @@ SHOW_TABLE_HINT      = True
 SHOW_REGIONAL        = True
 SHOW_EF_SEVERITY     = False
 
-
-SHOW_NOT_ASSESSED    = False
 
 
 SHOW_THICKNESS_VERDICT = False
@@ -152,23 +151,6 @@ FINDING_RULES = [
 ]
 
 
-NOT_ACQUIRED = [
-    ("II.D", "延遲釓劑增強（LGE）", "本次檢查未執行延遲釓劑增強（LGE）序列，故未評估心肌纖維化或疤痕。"),
-    ("II.H", "組織特徵（T1 / T2 / T2* / ECV）", "本次檢查未執行 T1 / T2 / T2* mapping，故未評估心肌組織特徵（水腫、鐵沉積、瀰漫性纖維化）。"),
-    ("II.E", "血管擴張劑壓力灌流", "本次檢查未執行灌流序列，故未評估心肌缺血。"),
-    ("II.F", "壓力功能（dobutamine / 運動）", "本次檢查未執行壓力測試，故未評估可誘發之壁運動異常。"),
-    ("II.G", "血流定量（phase contrast）", "本次檢查未執行速度編碼序列，故未評估血流、瓣膜逆流或壓力差。"),
-    ("II.J–M", "心房、心包膜、腫塊與血栓、血管造影", "本系統未分析上述結構。"),
-]
-NOT_IMPLEMENTED = [
-
-    ("II.B", "右心室結構與功能", "本次沒有取得右心室容積（沒有分割遮罩，或遮罩中沒有右心室），故 RVEDV / RVESV / RVEF 及其指數化值未評估。"),
-    ("II.B.3", "室間隔曲度", "尚未實作。"),
-    ("II.A.2.i", "區域壁運動用詞", "已列出各節段增厚率，但增厚率轉換為 SCMR 用詞的閾值尚未定義，故用詞欄暫不判定。"),
-    ("II.A.1.v", "壁厚分類與肥厚型態", "thin / hypertrophied / normal 之判準尚未定義，故暫不判定。"),
-    ("II.A.2.iii", "心室瘤", "尚未實作。"),
-    ("II.I", "應變（strain）", "本系統未分析（SCMR 列為可選）。"),
-]
 
 DISCLAIMER = "本報告由研究用原型系統自動產生，僅供學術研究與教學展示，非醫療器材，不得用於臨床診斷或治療決策。"
 
@@ -196,6 +178,23 @@ def _cite_text(c):
             parts.append(f"p. {c['page']}")
         return "，".join(parts)
     return json.dumps(c, ensure_ascii=False)
+
+
+def _m5_text_html(m5o):
+    """Return the HTML of the module 5 text: headed parts and lists when the blocks exist, else the raw text."""
+    e = lambda x: _html.escape(str(x if x is not None else ""))
+    blocks = m5o.get("text_blocks")
+    if not blocks:
+        return f'<div style="white-space:pre-wrap">{e(m5o.get("text") or "")}</div>'
+    out = []
+    for b in blocks:
+        if b["type"] == "h":
+            out.append(f'<h4 class="m5h">{e(b["text"])}</h4>')
+        elif b["type"] == "ul":
+            out.append("<ul class=\"m5ul\">" + "".join(f"<li>{e(i)}</li>" for i in b["items"]) + "</ul>")
+        else:
+            out.append(f"<p>{e(b['text'])}</p>")
+    return "".join(out)
 
 
 def _m5_citations(m5o):
@@ -1168,13 +1167,6 @@ def build_markdown(ctx):
         add(f"> {FIGURE_NOTE}")
         add("")
 
-    if SHOW_NOT_ASSESSED:
-        add("### 3.5 未評估項目聲明")
-        add("")
-        for sec, item, text in ctx["not_assessed"]:
-            add(f"- **{item}**（SCMR {sec}）：{text}")
-        add("")
-
     add("## 四、結論")
     add("")
 
@@ -1185,8 +1177,10 @@ def build_markdown(ctx):
         add("")
         add(f"> **{M5_DISCLAIMER}**")
         add(">")
-        for line in (str(m5o.get("text") or "").splitlines() or [""]):
-            add(f"> {line}")
+        blocks = m5o.get("text_blocks")
+        lines = readable.to_markdown(blocks) if blocks else (str(m5o.get("text") or "").splitlines() or [""])
+        for line in lines:
+            add(f"> {line}" if line else ">")
         add("")
         cites = _m5_citations(m5o)
         if cites:
@@ -1257,7 +1251,7 @@ def build_html(ctx):
         cite_html = ("<p class=\"hint\">引用：</p><ul class=\"na\">" + "".join(f"<li>{e(c)}</li>" for c in cites) + "</ul>") if cites else ""
         concl_html = (f'<h3>4.1 結論與建議（大型語言模型草稿）</h3>'
                       f'<div class="warn"><b>{e(M5_DISCLAIMER)}</b></div>'
-                      f'<div class="concl" style="white-space:pre-wrap">{e(m5o.get("text") or "")}</div>'
+                      f'<div class="concl">{_m5_text_html(m5o)}</div>'
                       f'{cite_html}<p class="hint">模型：{e(m5o.get("model") or "未標示")}</p>'
                       f'<h3>4.2 系統自動摘要</h3>{base_concl}')
     elif m5o.get("status") in ("failed", "skipped"):
@@ -1331,8 +1325,6 @@ def build_html(ctx):
                         for k, t in FIGURE_ORDER if k != "aha17" and figs.get(k))
     fig_html = (f'<h3>3.4 分析影像（由分析流程產生）</h3>{fig_items}<p class="hint">{e(FIGURE_NOTE)}</p>'
                 if fig_items else "")
-    na_html = "".join(f'<li><b>{e(item)}</b><span class="sec">SCMR {e(sec)}</span><br>{e(text)}</li>'
-                      for sec, item, text in ctx["not_assessed"])
     info_html = "".join(f'<div><span class="k">{e(k)}</span>{e(v)}</div>' for k, v in ctx["exam_info"])
     method_html = "".join(f'<div><span class="k">{e(k)}</span>{e(v)}</div>' for k, v in ctx["exam_method"])
     prov_notes = ctx["provenance"]["display_notes"]
@@ -1391,9 +1383,12 @@ def build_html(ctx):
   .fig {{ margin:10px 0 14px; break-inside:avoid; }}
   .fig img {{ display:block; max-width:100%; height:auto; border-radius:4px; background:#fff; }}
   .fig figcaption {{ color:var(--mute); font-size:12px; margin-top:4px; }}
-  ul.na {{ padding-left:18px; margin:0; }}
-  ul.na li {{ margin:6px 0; }}
   .sec {{ margin-left:8px; font-size:11px; color:var(--mute); }}
+  .concl .m5h {{ margin:12px 0 4px; font-size:14px; }}
+  .concl .m5h:first-child {{ margin-top:0; }}
+  .concl p {{ margin:4px 0; }}
+  .concl ul.m5ul {{ margin:4px 0 8px; padding-left:20px; }}
+  .concl ul.m5ul li {{ margin:3px 0; }}
   .concl {{ background:#f7f9fb; border:1px solid var(--line); border-radius:5px; padding:12px 16px; }}
   .sign {{ border:1px solid var(--line); border-radius:5px; padding:12px 16px; }}
   .sign .status {{ color:var(--bad); font-weight:600; }}
@@ -1429,7 +1424,6 @@ def build_html(ctx):
   {aha_img}
   {reg_html}
   {fig_html}
-  {f'<h3>3.5 未評估項目聲明</h3><ul class="na">{na_html}</ul>' if SHOW_NOT_ASSESSED else ''}
 
   <h2>四、結論</h2>
   {concl_html}
@@ -1572,6 +1566,9 @@ def generate_report(classification, metrics, patient, out_dir="output", make_pdf
     write_files=False builds the payload (and module5_input) without writing any file.
     """
     module5_output = module5_output if isinstance(module5_output, dict) else None
+    if module5_output is not None and module5_output.get("status") == "done":
+        blocks = readable.restructure(module5_output.get("text"))
+        module5_output = {**module5_output, "text_blocks": blocks} if blocks else module5_output
     classification = _load(classification)
     metrics_in = _load(metrics)
     patient = _load(patient)
@@ -1597,12 +1594,6 @@ def generate_report(classification, metrics, patient, out_dir="output", make_pdf
         regional_note = f"17 節段即時計算失敗（{why}）；不使用預存資料。" if why else None
     coverage = scmr_coverage(patient, m, regional, classification)
     provenance = data_provenance(m, patient, regional)
-    not_assessed = list(NOT_IMPLEMENTED) + list(NOT_ACQUIRED)
-    if _num(m.get("rv_edv")) is not None and _num(m.get("rv_esv")) is not None:
-
-        not_assessed = [x for x in not_assessed if x[0] != "II.B"]
-    if not SHOW_REGIONAL:
-        not_assessed.insert(1, ("II.A.2", "區域壁運動（AHA 17 節段）", "本次報告未納入區域分析。"))
     conclusion = make_conclusion(rows, findings, classification, patient, qc3)
     query = make_query_summary(rows, classification, patient, findings)
 
@@ -1611,7 +1602,7 @@ def generate_report(classification, metrics, patient, out_dir="output", make_pdf
            "module5_output": module5_output,
            "regional_note": regional_note,
            "missing_notes": _missing_input_notes(m),
-           "not_assessed": not_assessed, "conclusion": conclusion, "coverage": coverage,
+           "conclusion": conclusion, "coverage": coverage,
            "provenance": provenance, "exam_info": _exam_info(patient, m.get("bsa")),
            "exam_method": _exam_method((metrics_in.get("_meta") or {}).get("segmentation_source"), classification,
                                        patient, qc3)}
@@ -1669,7 +1660,6 @@ def generate_report(classification, metrics, patient, out_dir="output", make_pdf
             "source": ((g(classification, "_meta", None) or {}).get("source")
                        if isinstance(g(classification, "_meta", None), dict) else None),
         },
-        "not_assessed": [{"scmr": s, "item": i, "text": t} for s, i, t in not_assessed],
         "conclusion": conclusion,
         "scmr_coverage": coverage,
         "data_provenance": provenance,
