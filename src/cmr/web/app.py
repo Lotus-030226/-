@@ -82,7 +82,7 @@ class Resources:
         paths = get_paths()
         infer = self.pipeline_config.get("infer", {})
         dis = self.pipeline_config.get("disease", {})
-        self.checkpoint = paths.checkpoint_dir / str(infer.get("default_checkpoint", "unet2d-20261028.pt"))
+        self.checkpoint = paths.checkpoint_dir / str(infer.get("default_checkpoint", "unet2d-final-s43.pt"))
         clf = paths.checkpoint_dir / str(dis.get("default_classifier", "disease-classifier.joblib"))
         self.classifier = clf if clf.is_file() else None
         self._predictor = None

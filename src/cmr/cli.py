@@ -553,7 +553,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 raise FileNotFoundError(f"Checkpoint not found: {args.checkpoint}")
             ckpt: Path | str = args.checkpoint
         else:
-            ckpt = paths.checkpoint_dir / str(infer_cfg.get("default_checkpoint", "unet2d-20261028.pt"))
+            ckpt = paths.checkpoint_dir / str(infer_cfg.get("default_checkpoint", "unet2d-final-s43.pt"))
         if args.classifier is not None:
             if not _is_model_uri(args.classifier) and not Path(args.classifier).is_file():
                 raise FileNotFoundError(f"Classifier not found: {args.classifier}")
@@ -624,7 +624,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 raise FileNotFoundError(f"Checkpoint not found: {args.checkpoint}")
             ckpt_p: Path | str = args.checkpoint
         else:
-            ckpt_p = paths.checkpoint_dir / str(infer_cfg.get("default_checkpoint", "unet2d-20261028.pt"))
+            ckpt_p = paths.checkpoint_dir / str(infer_cfg.get("default_checkpoint", "unet2d-final-s43.pt"))
         if args.classifier is not None:
             if not _is_model_uri(args.classifier) and not Path(args.classifier).is_file():
                 raise FileNotFoundError(f"Classifier not found: {args.classifier}")
@@ -670,7 +670,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
         infer_cfg = cfg.get("infer", {})
         dis_cfg = cfg.get("disease", {})
-        ckpt = args.checkpoint or paths.checkpoint_dir / str(infer_cfg.get("default_checkpoint", "unet2d-20261028.pt"))
+        ckpt = args.checkpoint or paths.checkpoint_dir / str(infer_cfg.get("default_checkpoint", "unet2d-final-s43.pt"))
         if not Path(ckpt).is_file():
             raise FileNotFoundError(f"Checkpoint not found: {ckpt}")
         clf = args.classifier

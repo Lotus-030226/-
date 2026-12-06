@@ -44,7 +44,7 @@ train:
 
 infer:
   batch_size: 8
-  default_checkpoint: unet2d-20261028.pt
+  default_checkpoint: unet2d-final-s43.pt
 
 aha:
   thickness_stat: mean   # mean | median: statistic of the Laplace thickness inside one AHA segment (wall thickening always uses the mean)

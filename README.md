@@ -92,9 +92,10 @@ scripts/web.sh stop      # 停止
 
 1. 安裝 [uv](https://docs.astral.sh/uv/)（Python 3.12 以上），在專案根目錄執行上面的 `uv sync --extra web --extra rag --extra dicom`。
 2. 權重放進 `checkpoints/`（向專案負責人取得，或用 `cmr train`、`cmr fit-classifier` 自行訓練）：
-   - `unet2d-20261028.pt`：分割模型。
-   - `disease-classifier.joblib`：疾病候選模型。
-   - 檔名可在 `configs/` 內的設定更改。
+   - `unet2d-final-s43.pt`：分割模型（最終模型，ACDC 加 M&Ms，種子 43，來自 `outputs/runs/final-cand-s43/best.pt`）。
+   - `disease-classifier.joblib`：疾病候選模型。它用 ACDC 訓練集 100 例的**標註遮罩**算出 11 個臨床特徵來訓練，不依賴任何 U-Net 權重，換 U-Net 不必重訓。沒有這個檔時，用 ACDC 自行建立：`uv run cmr fit-classifier`（輸出到 `checkpoints/`，不加 `--checkpoint` 就不需要 U-Net）。
+   - U-Net 可以換成自己訓練的權重（同一個 2D U-Net 架構，`cmr train` 的輸出 `best.pt`）：放進 `checkpoints/`，把 `configs/default.yaml` 的 `infer.default_checkpoint` 改成該檔名。網頁與 `cmr diagnose` 都讀這個設定；每個病例的 `run_log.json` 會記下所用權重的 SHA-256 前 12 碼。
+   - 兩個檔名都可在 `configs/default.yaml` 更改。
 3. 指引索引（第四節的檢索用）：自行取得 ESC／AHA／SCMR 指引 PDF，放進 `data/rag/corpus/`，執行 `uv run --extra rag cmr rag build-index --embedding-device mps`（非 Mac 改 `cpu` 或 `cuda`）。第一次會從 Hugging Face 下載嵌入模型 `BAAI/bge-m3`（約 2 GB，需要網路）。沒有索引時第四節無法產生，其餘報告照常。
 4. 啟動 `scripts/web.sh start`，開啟 http://127.0.0.1:8786 。`web.sh` 是 bash 指令稿；沒有 bash 時直接執行 `uv run cmr web`。
 5. 到「設定」頁選語言模型（可略過，選「不使用 AI」即可看到完整的數值與圖）：
