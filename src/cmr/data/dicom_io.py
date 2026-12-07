@@ -1,26 +1,28 @@
-"""DICOM input: catalogue, short-axis cine series choice, and volume building.
+"""Reads DICOM input: catalogues series, chooses a short-axis cine series, and builds volumes.
 
 Rules for this module:
 - Read DICOM only through pydicom. Never run or import anything from the input files.
-- Read headers with a fixed tag list. Patient tags (name, id, birth date) are never loaded.
+- Read headers with a fixed tag list. The module never loads patient tags (name, id, birth date).
 - Zip members and folder entries pass a safe-path check before any read.
 - Arrays follow the project convention array[i, j, k, t]: i = DICOM column, j = DICOM row.
-- Error messages never hold the input path, zip member names, SeriesInstanceUID or SeriesDescription.
-  A series is named by a short hash label (for example "s-3f9a1c") that the user passes to --series.
+- Error messages never hold the input path, zip member names, SeriesInstanceUID, or SeriesDescription.
+- A short hash label names a series (for example "s-3f9a1c"). The user passes it to --series.
 
-Not supported: Enhanced multi-frame MR (one file with many frames). Such files are skipped and counted.
+Not supported: Enhanced multi-frame MR (one file with many frames). The module skips and counts such files.
 
 Geometry rules (LPS patient coordinates, x = left, y = posterior, z = superior):
-- u_i = ImageOrientationPatient[0:3] (direction of growing column index), u_j = [3:6] (growing row
-  index), and the slice normal is n = u_i x u_j. Slices are sorted by growing position along n.
-- Apex prior: the base-to-apex axis of a normal heart points to the patient left, anterior and inferior,
-  so apex = (+1, -1, -1) / sqrt(3). A short-axis stack has n close to the long axis: |n . apex| is
-  large. A long-axis stack contains the long axis: |n . apex| is near 0. The prior is rough (the real
-  axis varies by about 30 degrees), so the limits are wide (0.6 to accept a stack and to
-  decide handedness from the header). It fails for a right-sided heart or situs inversus.
-- Handedness: an array shown with i to the right and j downward is seen along +n. The usual short-axis
-  view (ACDC) is seen from the apex toward the base, so the viewing direction n must point toward the base:
-  n . apex < 0. If n . apex > 0 the image is seen from the base and needs an in-plane mirror.
+- u_i = ImageOrientationPatient[0:3] (direction of growing column index). u_j = [3:6] (growing row
+  index). The slice normal is n = u_i x u_j. The module sorts slices by growing position along n.
+- Apex prior: the base-to-apex axis of a normal heart points to the patient left, anterior, and inferior.
+  Thus apex = (+1, -1, -1) / sqrt(3).
+- A short-axis stack has n close to the long axis, so |n . apex| is large.
+- A long-axis stack contains the long axis, so |n . apex| is near 0.
+- The prior is rough (the real axis varies by about 30 degrees), so the limit is wide.
+  The limit 0.6 accepts a stack and decides handedness from the header.
+- The prior fails for a right-sided heart or situs inversus.
+- Handedness: an array shown with i to the right and j downward is seen along +n.
+- The usual short-axis view (ACDC) is seen from the apex toward the base. So n must point toward the base: n . apex < 0.
+- If n . apex > 0, the image is seen from the base and needs an in-plane mirror.
 """
 from __future__ import annotations
 
@@ -100,15 +102,15 @@ NON_IMAGE_SOP_PREFIXES = (
 
 
 class UnsafePathError(ValueError):
-    """Raised when a zip member or folder entry has an unsafe path."""
+    """Signals a zip member or folder entry with an unsafe path."""
 
 
 class NoCineSeriesError(ValueError):
-    """Raised when no short-axis cine series can be chosen."""
+    """Signals that no short-axis cine series can be chosen."""
 
 
 class VolumeBuildError(ValueError):
-    """Raised when the images of a series cannot form a regular 4D volume."""
+    """Signals that the images of a series cannot form a regular 4D volume."""
 
 
 def _require_pydicom() -> Any:
@@ -128,7 +130,7 @@ def _require_pydicom() -> Any:
 
 @dataclass(frozen=True)
 class ImageRecord:
-    """Header facts of one DICOM image. The ref points into the source."""
+    """Holds header facts of one DICOM image. The ref points into the source."""
 
     ref: str
     instance_number: int | None
@@ -143,7 +145,7 @@ class ImageRecord:
 
 @dataclass
 class SeriesInfo:
-    """One DICOM series with geometry facts and the reasons for rejection."""
+    """Holds one DICOM series with geometry facts and the reasons for rejection."""
 
     uid: str
     study_uid: str
@@ -168,11 +170,11 @@ class SeriesInfo:
 
     @property
     def label(self) -> str:
-        """Short hash label for messages. It replaces the UID and the description."""
+        """Returns a short hash label for messages. It replaces the UID and the description."""
         return "s-" + hashlib.sha256(self.uid.encode("utf-8")).hexdigest()[:6]
 
     def summary(self) -> dict[str, Any]:
-        """Return facts without patient data. The UID stays out of case outputs."""
+        """Returns facts without patient data. The UID stays out of case outputs."""
         return {
             "n_images": len(self.records),
             "n_slice_positions": self.n_positions,
@@ -186,7 +188,7 @@ class SeriesInfo:
 
 @dataclass
 class CineVolume:
-    """Cine volume from DICOM or NIfTI. data has shape (i, j, k, t)."""
+    """Holds a cine volume from DICOM or NIfTI. data has shape (i, j, k, t)."""
 
     data: np.ndarray
     spacing_mm: tuple[float, float, float]
@@ -213,7 +215,7 @@ class CineVolume:
 
 
 def safe_member_name(name: str) -> str:
-    """Return a clean relative posix name or raise UnsafePathError."""
+    """Returns a clean relative posix name or raise UnsafePathError."""
     message = "Unsafe path in the input (absolute path, '..', backslash, drive letter, or empty name)"
     if not name or "\x00" in name:
         raise UnsafePathError(message)
@@ -231,7 +233,7 @@ def _is_hidden(name: str) -> bool:
 
 
 class DicomSource:
-    """Read-only view on a folder tree, a zip file, or a single file."""
+    """Gives a read-only view on a folder tree, a zip file, or a single file."""
 
     def __init__(self, kind: str, root: Path, refs: list[str], zf: zipfile.ZipFile | None = None) -> None:
         self.kind = kind
@@ -241,13 +243,13 @@ class DicomSource:
         self._owns_zip = True
 
     def size(self, ref: str) -> int:
-        """File size in bytes, from the file system or the zip directory (no data is read)."""
+        """Returns the file size in bytes from the file system or the zip directory. It reads no data."""
         if self._zf is not None:
             return self._zf.getinfo(ref).file_size
         return (self.root / ref).stat().st_size
 
     def read_head(self, ref: str, n: int = 132) -> bytes:
-        """Read the first n bytes of a file."""
+        """Reads the first n bytes of a file."""
         if self._zf is not None:
             with self._zf.open(ref) as fh:
                 return fh.read(n)
@@ -265,7 +267,7 @@ class DicomSource:
         return io.BytesIO(self.read_bytes(ref))
 
     def subset(self, prefix: str) -> "DicomSource":
-        """Return a view that holds only the entries below one folder prefix (shares the zip handle)."""
+        """Returns a view that holds only the entries below one folder prefix (shares the zip handle)."""
         clean = safe_member_name(prefix).rstrip("/") + "/"
         refs = [r for r in self.refs if r.startswith(clean)]
         view = DicomSource(self.kind, self.root, refs, self._zf)
@@ -285,7 +287,7 @@ class DicomSource:
 
 
 def open_source(path: Path | str) -> DicomSource:
-    """Open a folder, a zip file, or one file. Raise UnsafePathError for unsafe zip members."""
+    """Opens a folder, a zip file, or one file. Raises UnsafePathError for unsafe zip members."""
     p = Path(path)
     if p.is_dir():
         refs: list[str] = []
@@ -350,7 +352,7 @@ def _normal(iop: tuple[float, ...]) -> np.ndarray:
 
 
 def _read_header(source: DicomSource, ref: str) -> tuple[ImageRecord | None, dict[str, Any] | None, str | None]:
-    """Return (record, series_facts, skip_reason). One of record or skip_reason is set."""
+    """Returns (record, series_facts, skip_reason). The function sets record or skip_reason."""
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")  # pydicom warns about odd UID text in some exports
         return _read_header_impl(source, ref)
@@ -423,7 +425,7 @@ def _read_header_impl(source: DicomSource, ref: str) -> tuple[ImageRecord | None
 
 
 def _cluster_positions(values: list[float]) -> list[list[int]]:
-    """Group sorted positions. Return the member indices (into values) of each cluster."""
+    """Groups sorted positions. Returns the member indices (into values) of each cluster."""
     order = sorted(range(len(values)), key=lambda i: values[i])
     clusters: list[list[int]] = []
     for idx in order:
@@ -435,7 +437,7 @@ def _cluster_positions(values: list[float]) -> list[list[int]]:
 
 
 def _analyse_series(info: SeriesInfo) -> None:
-    """Fill the derived facts and the reject reasons of a series."""
+    """Fills the derived facts and the reject reasons of a series."""
     recs = info.records
     reasons = info.reject_reasons
     positions = [r.position for r in recs]
@@ -500,7 +502,7 @@ def _analyse_series(info: SeriesInfo) -> None:
 
 @dataclass
 class DicomCatalogue:
-    """All series found in an input, plus counts of skipped files."""
+    """Holds all series found in an input, plus counts of skipped files."""
 
     series: list[SeriesInfo]
     skipped: dict[str, int]
@@ -510,7 +512,7 @@ class DicomCatalogue:
         return [s for s in self.series if s.is_candidate]
 
     def describe(self) -> str:
-        """List all series with the facts a user needs to pick one."""
+        """Lists all series with the facts a user needs to pick one."""
         lines = []
         for s in self.series:
             state = "candidate" if s.is_candidate else "rejected: " + ", ".join(s.reject_reasons)
@@ -524,7 +526,7 @@ class DicomCatalogue:
 
 
 def catalogue_source(source: DicomSource, *, only_series: str | None = None) -> DicomCatalogue:
-    """Read all headers of a source and group them by SeriesInstanceUID."""
+    """Reads all headers of a source and group them by SeriesInstanceUID."""
     skipped: Counter[str] = Counter()
     by_uid: dict[str, SeriesInfo] = {}
     for ref in source.refs:
@@ -552,9 +554,9 @@ def catalogue_source(source: DicomSource, *, only_series: str | None = None) -> 
 
 
 def open_catalogue(path: Path | str) -> tuple[DicomSource, DicomCatalogue]:
-    """Open a folder tree, a zip file, or one file. Return the open source and its catalogue.
+    """Opens a folder tree, a zip file, or one file. Returns the open source and its catalogue.
 
-    For one file, the folder of the file is scanned (not recursively) and only the
+    For one file, the function scans the folder of the file (not recursively). Only the
     series of that file stays in the catalogue. The caller closes the source.
     """
     source = open_source(path)
@@ -579,7 +581,7 @@ def open_catalogue(path: Path | str) -> tuple[DicomSource, DicomCatalogue]:
 
 
 def catalogue(path: Path | str) -> DicomCatalogue:
-    """Scan a folder tree, a zip file, or one file and return the catalogue."""
+    """Scans a folder tree, a zip file, or one file and returns the catalogue."""
     source, cat = open_catalogue(path)
     source.close()
     return cat
@@ -592,7 +594,7 @@ def catalogue(path: Path | str) -> DicomCatalogue:
 
 @dataclass
 class SeriesChoice:
-    """Candidates left after the geometry rules, best first, and the notes about the rules."""
+    """Holds the candidates left after the geometry rules, best first, and the notes about the rules."""
 
     candidates: list[SeriesInfo]
     notes: list[str] = field(default_factory=list)
@@ -600,7 +602,7 @@ class SeriesChoice:
 
 
 def _mean_perpendicularity(series: SeriesInfo, others: list[SeriesInfo]) -> float | None:
-    """Mean |cos| between the normal of a series and the normals of other, non-parallel cine stacks."""
+    """Returns the mean |cos| between the normal of a series and the normals of other, non-parallel cine stacks."""
     vals = []
     for o in others:
         if o is series or o.normal is None or series.normal is None:
@@ -612,13 +614,13 @@ def _mean_perpendicularity(series: SeriesInfo, others: list[SeriesInfo]) -> floa
 
 
 def geometry_filter(cat: DicomCatalogue, cands: list[SeriesInfo]) -> tuple[list[SeriesInfo], list[str]]:
-    """Keep the candidates whose stack normal fits a short-axis stack.
+    """Keeps the candidates whose stack normal fits a short-axis stack.
 
-    (a) Axis prior: |n . apex| >= MIN_AXIS_COS. If no candidate passes (right-sided heart, situs
-        inversus, odd prescription), all candidates stay and a note asks for the model check.
-    (b) Mutual check: the normal of a short-axis stack is perpendicular to the normals of the
-        long-axis stacks of the same study (they all contain the long axis). Long-axis stacks are
-        about 60 degrees apart from each other, so their mean |cos| is higher.
+    (a) Axis prior: |n . apex| >= MIN_AXIS_COS. If no candidate passes, all candidates stay.
+        A note then asks for the model check. Examples: right-sided heart, situs inversus, odd prescription.
+    (b) Mutual check: the normal of a short-axis stack is perpendicular to the normals
+        of the long-axis stacks of the same study. All long-axis stacks contain the long axis.
+        They are about 60 degrees apart, so their mean |cos| is higher.
     """
     notes: list[str] = []
     kept = [c for c in cands if c.n_dot_apex is not None and abs(c.n_dot_apex) >= MIN_AXIS_COS]
@@ -637,10 +639,10 @@ def geometry_filter(cat: DicomCatalogue, cands: list[SeriesInfo]) -> tuple[list[
 
 
 def choose_series(cat: DicomCatalogue, series: str | None = None) -> SeriesChoice:
-    """Choose the short-axis cine candidates by geometry.
+    """Chooses the short-axis cine candidates by geometry.
 
-    series is an explicit choice: a series label (for example "s-3f9a1c") or a series key.
-    Without it, the geometry rules run and the caller decides among the remaining candidates.
+    series is an explicit choice. It is a series label (for example "s-3f9a1c") or a series key.
+    Without it, the geometry rules run. The caller then decides among the remaining candidates.
     """
     if series is not None:
         for s in cat.series:
@@ -668,11 +670,11 @@ def choose_series(cat: DicomCatalogue, series: str | None = None) -> SeriesChoic
 
 
 def mirror_needed(n_dot_apex: float | None) -> bool | None:
-    """True if the in-plane image must be mirrored to get the usual view from the apex.
+    """Returns True if the in-plane image needs a mirror to get the usual view from the apex.
 
-    None means the header cannot decide: |n . apex| is below MIN_AXIS_COS. A wrong patient position entry
-    (for example feet-first entered as head-first) gives a true axis with |cos| near 1/3 and the wrong
-    sign, so a weaker axis must never decide the mirror.
+    None means the header cannot decide: |n . apex| is below MIN_AXIS_COS.
+    A wrong patient position entry (for example feet-first entered as head-first) gives |cos| near 1/3
+    and the wrong sign. Thus a weak axis never decides the mirror.
     """
     if n_dot_apex is None or abs(n_dot_apex) < MIN_AXIS_COS:
         return None
@@ -710,7 +712,7 @@ def _decode_pixels(source: DicomSource, ref: str) -> np.ndarray:
 
 
 def build_volume(source: DicomSource, series: SeriesInfo, case_id: str) -> CineVolume:
-    """Build the (i, j, k, t) array of a chosen series."""
+    """Builds the (i, j, k, t) array of a chosen series."""
     recs = series.records
     positions = [r.position for r in recs]
     clusters = _cluster_positions(positions)
@@ -730,7 +732,7 @@ def build_volume(source: DicomSource, series: SeriesInfo, case_id: str) -> CineV
     rows, cols = series.matrix
     spacing_row, spacing_col = series.pixel_spacing  # row spacing -> j step, column spacing -> i step
 
-    # Order the phases of every slice: TriggerTime first, InstanceNumber as fallback.
+    # Orders the phases of every slice: TriggerTime first, InstanceNumber as fallback.
     ordered: list[list[ImageRecord]] = []
     times_by_slice: list[list[float] | None] = []
     for members in clusters:
@@ -752,7 +754,7 @@ def build_volume(source: DicomSource, series: SeriesInfo, case_id: str) -> CineV
     counts = sorted({len(g) for g in ordered})
     n_t = counts[0]
     if len(counts) != 1:
-        # Keep the common number of phases only if the kept TriggerTime points of all slices agree
+        # Keeps the common number of phases only if the kept TriggerTime points of all slices agree
         # within half a frame interval. Otherwise the phases of the slices do not match: do not guess.
         reason = f"Slices have different numbers of phases ({counts}). Cannot build one volume."
         if any(t is None for t in times_by_slice):

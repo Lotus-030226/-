@@ -908,7 +908,7 @@ function currentLang() {
   return LANGS.includes(l) ? l : "zh-TW";
 }
 
-/* Return the string of a key in the current language, with {name} placeholders filled. */
+/* Returns the string of a key in the current language, with {name} placeholders filled. */
 function t(key, vars) {
   const table = STRINGS[currentLang()] || STRINGS["zh-TW"];
   let s = table[key];
@@ -920,7 +920,7 @@ function t(key, vars) {
 
 function hasKey(key) { return Object.prototype.hasOwnProperty.call(STRINGS["zh-TW"], key); }
 
-/* Fill [data-i18n] text and [data-i18n-attr="attr:key;attr:key"] attributes under root. */
+/* Fills [data-i18n] text and [data-i18n-attr="attr:key;attr:key"] attributes under root. */
 function applyI18n(root) {
   const base = root || document;
   base.querySelectorAll("[data-i18n]").forEach((el) => {

@@ -24,7 +24,7 @@ TRANSFORM_VERSION_V2 = "acdc_unet_v2_inplane125_clip_zscore_centercrop256_invers
 
 
 def valid_labels(data: np.ndarray, *, shape: tuple[int, ...] | None = None) -> np.ndarray:
-    """Validate a 3D integer ACDC label array with values in {0, 1, 2, 3}."""
+    """Validates a 3D integer ACDC label array with values in {0, 1, 2, 3}."""
     arr = np.asarray(data)
     if arr.ndim != 3 or (shape is not None and tuple(arr.shape) != tuple(shape)):
         raise ValueError(f"Label shape must match expected 3D grid {shape}, got {arr.shape}")
@@ -51,7 +51,7 @@ def prepare_volume(
     spacing: np.ndarray | tuple[float, float, float],
     slice_context: int = 1,
 ) -> tuple[torch.Tensor, dict[str, Any]]:
-    """Transform a 3D volume to (N, C, 256, 256) v2 model input and inverse metadata."""
+    """Transforms a 3D volume to (N, C, 256, 256) v2 model input and inverse metadata."""
     if slice_context not in (1, 3):
         raise ValueError(f"slice_context must be 1 or 3, got {slice_context}")
     vol, sp = _checked_input(data, spacing)
@@ -110,7 +110,7 @@ def _embed_center(plane: np.ndarray, height: int, width: int, size: int = TARGET
 
 
 def restore_labels(model_labels: np.ndarray, transform: dict[str, Any]) -> np.ndarray:
-    """Restore (N, 256, 256) predicted labels back to the native 3D voxel grid."""
+    """Restores (N, 256, 256) predicted labels back to the native 3D voxel grid."""
     expected = (int(transform["resampled_shape"][2]), TARGET_SIZE, TARGET_SIZE)
     labels = valid_labels(model_labels, shape=expected)
     h, w = int(transform["resampled_shape"][0]), int(transform["resampled_shape"][1])
@@ -121,7 +121,7 @@ def restore_labels(model_labels: np.ndarray, transform: dict[str, Any]) -> np.nd
 
 
 class UNetPredictor:
-    """Run v2 2D U-Net inference and restore masks onto the native voxel grid."""
+    """Runs v2 2D U-Net inference and restores masks onto the native voxel grid."""
 
     def __init__(
         self,
@@ -169,7 +169,7 @@ class UNetPredictor:
         image: np.ndarray,
         spacing: np.ndarray | tuple[float, float, float],
     ) -> tuple[np.ndarray, dict[str, Any]]:
-        """Predict a native-grid 3D uint8 mask from an image volume and spacing (mm)."""
+        """Predicts a native-grid 3D uint8 mask from an image volume and spacing (mm)."""
         inputs, transform = prepare_volume(image, spacing, slice_context=self.slice_context)
         return self.predict_prepared(inputs, transform)
 
@@ -178,7 +178,7 @@ class UNetPredictor:
         inputs: torch.Tensor,
         transform: dict[str, Any],
     ) -> tuple[np.ndarray, dict[str, Any]]:
-        """Run batched float32 inference on prepared slices and restore to native grid."""
+        """Runs batched float32 inference on prepared slices and restores to native grid."""
         self._check_prepared(inputs, transform)
         restored = restore_labels(self._run_model(inputs, probs=False), transform)
         return restored, transform
@@ -199,7 +199,7 @@ class UNetPredictor:
             )
 
     def predict_probs_prepared(self, inputs: torch.Tensor, transform: dict[str, Any]) -> np.ndarray:
-        """Return float32 softmax probabilities (N, 4, 256, 256) on the model grid."""
+        """Returns float32 softmax probabilities (N, 4, 256, 256) on the model grid."""
         self._check_prepared(inputs, transform)
         return self._run_model(inputs, probs=True)
 

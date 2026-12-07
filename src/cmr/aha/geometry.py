@@ -9,7 +9,7 @@ from scipy.spatial import cKDTree
 
 
 def inplane_basis(affine: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Return an orthonormal in-plane basis (e1, e2) and k-aligned slice normal."""
+    """Returns an orthonormal in-plane basis (e1, e2) and k-aligned slice normal."""
     a = affine[:3, 0].astype(float)
     b = affine[:3, 1].astype(float)
     c = affine[:3, 2].astype(float)
@@ -42,19 +42,19 @@ def inplane_basis(affine: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarra
 
 
 def inplane_area_mm2(affine: np.ndarray) -> float:
-    """Return physical in-plane pixel area in mm^2."""
+    """Returns physical in-plane pixel area in mm^2."""
     return float(np.linalg.norm(np.cross(affine[:3, 0], affine[:3, 1])))
 
 
 def ij_to_world(ij: np.ndarray, k: int, affine: np.ndarray) -> np.ndarray:
-    """Convert 2D voxel indices (N, 2) on slice k to 3D physical coordinates."""
+    """Converts 2D voxel indices (N, 2) on slice k to 3D physical coordinates."""
     ij_arr = np.asarray(ij, dtype=float)
     voxels = np.c_[ij_arr[:, 0], ij_arr[:, 1], np.full(len(ij_arr), k), np.ones(len(ij_arr))]
     return (affine @ voxels.T).T[:, :3]
 
 
 def mask_centroid_world(mask2d: np.ndarray, k: int, affine: np.ndarray) -> np.ndarray | None:
-    """Return the physical centroid (x, y, z) of a 2D boolean mask."""
+    """Returns the physical centroid (x, y, z) of a 2D boolean mask."""
     ij = np.argwhere(mask2d)
     if len(ij) == 0:
         return None
@@ -78,7 +78,7 @@ def polar_angles_world(
 
 
 def slice_position_mm(k: int, affine: np.ndarray) -> float:
-    """Return physical coordinate of slice k along the slice normal."""
+    """Returns physical coordinate of slice k along the slice normal."""
     _, _, normal = inplane_basis(affine)
     point = (affine @ np.array([0.0, 0.0, float(k), 1.0]))[:3]
     return float(np.dot(point, normal))
@@ -99,7 +99,7 @@ def _boundary(mask: np.ndarray) -> np.ndarray:
 
 
 def compute_rvip_confidence(contact_ratio: float, angular_separation_deg: float) -> float:
-    """Compute engineering QC score in [0, 1] for RVIP geometry."""
+    """Computes engineering QC score in [0, 1] for RVIP geometry."""
     contact_score = np.clip(contact_ratio / 0.25, 0.0, 1.0)
     separation_score = np.clip(angular_separation_deg / 90.0, 0.0, 1.0)
     confidence = np.sqrt(contact_score * separation_score)
@@ -113,7 +113,7 @@ def rv_insertion_reference(
     centroid_world: np.ndarray,
     max_contact_distance_mm: float,
 ) -> dict[str, Any] | None:
-    """Estimate anterior and inferior RV insertion points from mask geometry."""
+    """Estimates anterior and inferior RV insertion points from mask geometry."""
     rv = mask2d == 1
     myo = mask2d == 2
     if not rv.any() or not myo.any():
@@ -183,7 +183,7 @@ def rv_insertion_reference(
 
 
 def circular_weighted_mean(angles: np.ndarray, weights: np.ndarray) -> float:
-    """Compute weighted circular mean in radians."""
+    """Computes weighted circular mean in radians."""
     ang = np.asarray(angles, dtype=float)
     w = np.asarray(weights, dtype=float)
     if len(ang) == 0:
@@ -196,12 +196,12 @@ def circular_weighted_mean(angles: np.ndarray, weights: np.ndarray) -> float:
 
 
 def circular_angle_difference_rad(a: float, b: float) -> float:
-    """Return shortest unsigned angular difference in radians."""
+    """Returns shortest unsigned angular difference in radians."""
     return float(abs(np.arctan2(np.sin(a - b), np.cos(a - b))))
 
 
 def smooth_rvip_angles(candidates: list[dict[str, Any]], radius: int = 1) -> list[float]:
-    """Apply confidence-weighted inter-slice circular smoothing."""
+    """Applies confidence-weighted inter-slice circular smoothing."""
     result: list[float] = []
     for i in range(len(candidates)):
         start = max(0, i - radius)
@@ -214,5 +214,5 @@ def smooth_rvip_angles(candidates: list[dict[str, Any]], radius: int = 1) -> lis
 
 
 def standard_angle(raw_angle: np.ndarray, zero_angle: float, sign: int) -> np.ndarray:
-    """Convert physical polar angle to standardized AHA angle in [0, 2*pi)."""
+    """Converts physical polar angle to standardized AHA angle in [0, 2*pi)."""
     return (sign * (raw_angle - zero_angle)) % (2 * np.pi)

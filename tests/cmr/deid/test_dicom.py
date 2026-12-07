@@ -1,4 +1,4 @@
-"""Tests for DICOM confidentiality profile de-identification."""
+"""Tests DICOM confidentiality profile de-identification."""
 from __future__ import annotations
 
 from datetime import datetime, timedelta
@@ -83,23 +83,23 @@ def _make_synthetic_dicom(
     ds.Modality = modality
     ds.BurnedInAnnotation = burned_in
 
-    # Nested sequence containing a PN tag, a private tag, and a referenced UID.
+    # Adds a nested sequence with a PN tag, a private tag, and a referenced UID.
     seq_item = Dataset()
     seq_item.PersonName = f"Nested^Person^{marker}"
-    # A person name tag that is not in the removal list must still go (VR PN).
+    # Adds a person name tag that is not in the removal list. It must still go (VR PN).
     seq_item.add_new((0x4008, 0x0114), "PN", f"Other^Person^{marker}")
     seq_item.ReferencedSOPInstanceUID = sop_uid
     seq_item.add_new((0x0011, 0x0010), "LO", "PRIVATE_CREATOR")
     seq_item.add_new((0x0011, 0x1001), "LO", f"nested_private_{marker}")
     ds.ReferencedStudySequence = DicomSequence([seq_item])
 
-    # Top-level private tag and 60xx overlay tag.
+    # Adds a top-level private tag and a 60xx overlay tag.
     ds.add_new((0x0009, 0x0010), "LO", "PRIVATE_TOP")
     ds.add_new((0x0009, 0x1001), "LO", f"top_private_{marker}")
     ds.add_new((0x6000, 0x0010), "US", 4)
     ds.add_new((0x6000, 0x0022), "LO", f"overlay_{marker}")
 
-    # Small synthetic pixel array.
+    # Creates a small synthetic pixel array.
     pixels = np.arange(16, dtype=np.uint16).reshape((4, 4))
     ds.Rows = 4
     ds.Columns = 4
@@ -122,7 +122,7 @@ def _make_synthetic_dicom(
 
 
 def test_dicom_full_scrub_dates_uids_and_nested_tags(tmp_path: Path) -> None:
-    """Scrub all PHI tags, nested PNs, private/overlay tags, shift dates, and map UIDs."""
+    """Scrubs all PHI tags, nested PNs, and private/overlay tags. Shifts dates and maps UIDs."""
     pydicom = pytest.importorskip("pydicom")
     marker = "DCM_MARKER_8812"
     store = TokenStore(private_dir=tmp_path / "priv")
@@ -151,7 +151,7 @@ def test_dicom_full_scrub_dates_uids_and_nested_tags(tmp_path: Path) -> None:
     assert counts1["curve_or_overlay"] >= 2
     assert counts1["person_name"] >= 1
 
-    # Output naming uses IM-<series_token>-<instance_number>.dcm.
+    # Checks that the output name is IM-<series_token>-<instance_number>.dcm.
     assert out1.name.startswith("IM-") and out1.name.endswith("-0001.dcm")
     assert out2.name.startswith("IM-") and out2.name.endswith("-0002.dcm")
     assert out1.parent == out2.parent
@@ -160,15 +160,15 @@ def test_dicom_full_scrub_dates_uids_and_nested_tags(tmp_path: Path) -> None:
     ds1 = pydicom.dcmread(str(out1))
     ds2 = pydicom.dcmread(str(out2))
 
-    # Required de-identification markers.
+    # Checks the required de-identification markers.
     assert ds1.PatientIdentityRemoved == "YES"
     assert len(ds1.DeidentificationMethodCodeSequence) >= 2
 
-    # Patient tokens stay consistent across slices.
+    # Checks that patient tokens stay consistent across slices.
     assert str(ds1.PatientID) == str(ds2.PatientID) == store.tokenize("88776655", "id")
     assert str(ds1.PatientName) == str(ds2.PatientName) == store.tokenize("Jane Sample", "name")
 
-    # Age removed by default; birth date, institution, station, comments removed.
+    # Checks that the scrub removes age by default, and also birth date, institution, station, and comments.
     for kw in (
         "PatientBirthDate",
         "PatientBirthTime",
@@ -208,17 +208,17 @@ def test_dicom_full_scrub_dates_uids_and_nested_tags(tmp_path: Path) -> None:
     assert ds1.SOPInstanceUID != ds2.SOPInstanceUID
     assert ds1.file_meta.MediaStorageSOPInstanceUID == ds1.SOPInstanceUID
 
-    # Marker does not appear anywhere in output bytes.
+    # Checks that the marker does not appear anywhere in the output bytes.
     assert marker.encode("utf-8") not in out1.read_bytes()
     assert marker.encode("utf-8") not in out2.read_bytes()
 
-    # Second scan finds zero hits.
+    # Checks that the second scan finds zero hits.
     assert check_dicom_file(out1) == {}
     assert check_dicom_file(out2) == {}
 
 
 def test_dicom_age_bucket_and_pixel_text_review_flags(tmp_path: Path) -> None:
-    """Keep decade age bucket when requested and flag burned-in or SC/US modalities."""
+    """Keeps decade age bucket when requested and flags burned-in or SC/US modalities."""
     pydicom = pytest.importorskip("pydicom")
     store = TokenStore(private_dir=tmp_path / "priv")
     out_dir = tmp_path / "out"
@@ -263,7 +263,7 @@ def test_dicom_age_bucket_and_pixel_text_review_flags(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("cut", ["end_of_pixels", "middle_of_file"])
 def test_truncated_dicom_fails_closed(tmp_path: Path, cut: str) -> None:
-    """Review item 1: a DICOM cut in PixelData or in the middle gives no output file."""
+    """Checks that a DICOM cut in PixelData or in the middle gives no output file."""
     pytest.importorskip("pydicom")
     src = _make_synthetic_dicom(tmp_path / "full.dcm")
     raw = src.read_bytes()
@@ -280,7 +280,7 @@ def test_truncated_dicom_fails_closed(tmp_path: Path, cut: str) -> None:
 
 
 def _add_unlisted_text(ds: Any) -> None:
-    """Add text tags that a deny list misses (review item 2)."""
+    """Adds text tags that a deny list misses."""
     from pydicom.dataset import Dataset
     from pydicom.sequence import Sequence as DicomSequence
 
@@ -299,7 +299,7 @@ def _add_unlisted_text(ds: Any) -> None:
     icon = Dataset()
     icon.Rows = 1
     ds.IconImageSequence = DicomSequence([icon])
-    # A kept sequence with an unlisted text element inside.
+    # Adds a kept sequence with an unlisted text element inside.
     ref = Dataset()
     ref.ReferencedSOPClassUID = "1.2.840.10008.5.1.4.1.1.4"
     ref.add_new((0x0008, 0x1150), "UI", "1.2.840.10008.5.1.4.1.1.4")
@@ -308,7 +308,7 @@ def _add_unlisted_text(ds: Any) -> None:
 
 
 def test_allow_list_removes_unlisted_text_un_and_keywordless_tags(tmp_path: Path) -> None:
-    """Review item 2: check reports tags outside the allow list; scrub removes them."""
+    """Checks that check reports tags outside the allow list and scrub removes them."""
     pydicom = pytest.importorskip("pydicom")
     marker = "ALLOW_MARKER_3141"
     src = _make_synthetic_dicom(tmp_path / "raw.dcm", mutate=_add_unlisted_text)
@@ -343,7 +343,7 @@ def test_allow_list_removes_unlisted_text_un_and_keywordless_tags(tmp_path: Path
 
 
 def test_check_reports_leftover_tag_outside_allow_list(tmp_path: Path) -> None:
-    """Review item 2: one leftover unlisted tag in a de-identified file is a hit."""
+    """Checks that one leftover unlisted tag in a de-identified file is a hit."""
     pydicom = pytest.importorskip("pydicom")
     src = _make_synthetic_dicom(tmp_path / "raw.dcm")
     store = TokenStore(private_dir=tmp_path / "priv")
@@ -358,7 +358,7 @@ def test_check_reports_leftover_tag_outside_allow_list(tmp_path: Path) -> None:
 
 
 def test_media_storage_uid_mapped_without_sop_instance_uid(tmp_path: Path) -> None:
-    """Review item 3: without SOPInstanceUID the file meta UID is still replaced."""
+    """Checks that without SOPInstanceUID the file meta UID is still replaced."""
     pydicom = pytest.importorskip("pydicom")
     original_uid = "1.2.999.555.7"
 
@@ -379,7 +379,7 @@ def test_media_storage_uid_mapped_without_sop_instance_uid(tmp_path: Path) -> No
 
 
 def test_time_shift_past_midnight_carries_into_the_date(tmp_path: Path) -> None:
-    """Review 2 decision 3: DA + TM and DT move by the full timedelta with day carry.
+    """Checks that DA + TM and DT move by the full timedelta with day carry.
 
     The fraction of DT stays, a later series stays later, and an unpaired date
     keeps its day gap to StudyDate.
@@ -389,7 +389,7 @@ def test_time_shift_past_midnight_carries_into_the_date(tmp_path: Path) -> None:
     patient_id = "55443322"
     day_shift = store.date_shift_days(patient_id)
     shift = store.time_shift_seconds(patient_id)
-    # StudyTime wraps past midnight after the shift; SeriesTime 10 minutes earlier does not.
+    # Sets StudyTime so that it wraps past midnight after the shift. SeriesTime is 10 minutes earlier and does not wrap.
     seconds = 86400 - shift + 120
     study_time = f"{seconds // 3600:02d}{seconds % 3600 // 60:02d}{seconds % 60:02d}"
     series_seconds = seconds - 600
@@ -422,7 +422,7 @@ def test_time_shift_past_midnight_carries_into_the_date(tmp_path: Path) -> None:
     assert study == expected
     assert acquisition == expected + timedelta(microseconds=250000)
     assert str(ds.AcquisitionDateTime).endswith(".250000")
-    # The order and the gap of the two series stay the same.
+    # Checks that the order and the gap of the two series stay the same.
     assert study - series == timedelta(seconds=600)
     content = datetime.strptime(str(ds.ContentDate), "%Y%m%d")
     assert (content - datetime.strptime(str(ds.StudyDate), "%Y%m%d")).days == 15
@@ -430,7 +430,7 @@ def test_time_shift_past_midnight_carries_into_the_date(tmp_path: Path) -> None:
 
 
 def test_cine_series_keeps_segmentation_geometry(tmp_path: Path) -> None:
-    """De-identified cine slices keep every tag that the segmentation pipeline reads."""
+    """Checks that de-identified cine slices keep every tag that the segmentation pipeline reads."""
     pydicom = pytest.importorskip("pydicom")
     store = TokenStore(private_dir=tmp_path / "priv")
     out_dir = tmp_path / "out"
@@ -505,15 +505,14 @@ def test_cine_series_keeps_segmentation_geometry(tmp_path: Path) -> None:
         assert str(after.SeriesInstanceUID).startswith("2.25.")
         series_uids.add(str(after.SeriesInstanceUID))
         assert check_dicom_file(out) == {}
-    # One series stays one series after UID replacement.
+    # Checks that one series stays one series after UID replacement.
     assert len(series_uids) == 1
 
 
-# Round 2 review regressions.
 
 
 def _deid_one(tmp_path: Path, **kwargs: Any) -> tuple[Path, Any]:
-    """Make one synthetic DICOM, de-identify it, and return (output path, store)."""
+    """Makes one synthetic DICOM, de-identifies it, and returns (output path, store)."""
     src = _make_synthetic_dicom(tmp_path / "raw.dcm", **kwargs)
     store = TokenStore(private_dir=tmp_path / "priv")
     out, _, _ = deid_dicom_file(src, tmp_path / "out", store, source_key="a")
@@ -527,11 +526,11 @@ def _resave(ds: Any, path: Path) -> Path:
 
 
 def test_truncated_at_element_boundary_before_pixels_fails(tmp_path: Path) -> None:
-    """Review 2: an image cut exactly before PixelData is not a valid file without pixels."""
+    """Checks that an image cut exactly before PixelData is not a valid file without pixels."""
     pydicom = pytest.importorskip("pydicom")
     src = _make_synthetic_dicom(tmp_path / "full.dcm")
     raw_ds = pydicom.dcmread(str(src))
-    # Explicit VR OB/OW header: tag (4) + VR (2) + reserved (2) + length (4).
+    # Builds an explicit VR OB/OW header: tag (4) + VR (2) + reserved (2) + length (4).
     pixel_start = raw_ds._dict[pydicom.tag.Tag(0x7FE0, 0x0010)].value_tell - 12
     cut = tmp_path / "cut.dcm"
     cut.write_bytes(src.read_bytes()[:pixel_start])
@@ -544,7 +543,7 @@ def test_truncated_at_element_boundary_before_pixels_fails(tmp_path: Path) -> No
 
 
 def test_valid_file_ending_with_a_sequence_is_not_rejected(tmp_path: Path) -> None:
-    """Review 2: a sequence as last element is no truncation (no false failure)."""
+    """Checks that a sequence as last element is no truncation (no false failure)."""
     pytest.importorskip("pydicom")
     from pydicom.dataset import Dataset
     from pydicom.sequence import Sequence as DicomSequence
@@ -559,7 +558,7 @@ def test_valid_file_ending_with_a_sequence_is_not_rejected(tmp_path: Path) -> No
 
 
 def test_code_meaning_and_code_value_are_scanned(tmp_path: Path) -> None:
-    """Review 2: CodeMeaning text is scanned; a standard SNOMED code value is no hit."""
+    """Checks that CodeMeaning text is scanned; a standard SNOMED code value is no hit."""
     pytest.importorskip("pydicom")
     from pydicom.dataset import Dataset
     from pydicom.sequence import Sequence as DicomSequence
@@ -583,7 +582,7 @@ def test_code_meaning_and_code_value_are_scanned(tmp_path: Path) -> None:
 
 
 def test_preamble_is_cleared_and_checked(tmp_path: Path) -> None:
-    """Review 2: patient text in the 128-byte preamble does not reach the output."""
+    """Checks that patient text in the 128-byte preamble does not reach the output."""
     pydicom = pytest.importorskip("pydicom")
     marker = b"PREAMBLE_MARKER_77"
 
@@ -603,7 +602,7 @@ def test_preamble_is_cleared_and_checked(tmp_path: Path) -> None:
 
 
 def test_explicit_vr_spoof_is_removed(tmp_path: Path) -> None:
-    """Review 2: a text tag written with VR CS or DS does not pass as a code or number."""
+    """Checks that a text tag written with VR CS or DS does not pass as a code or number."""
     pydicom = pytest.importorskip("pydicom")
 
     def _spoof(ds: Any) -> None:
@@ -625,7 +624,7 @@ def test_explicit_vr_spoof_is_removed(tmp_path: Path) -> None:
 
 
 def test_patient_measures_and_non_image_groups_are_removed(tmp_path: Path) -> None:
-    """Review 2: PS3.15 demographic numbers and non-image group tags go."""
+    """Checks that the scrub removes PS3.15 demographic numbers and non-image group tags."""
     pydicom = pytest.importorskip("pydicom")
 
     def _measures(ds: Any) -> None:
@@ -646,7 +645,7 @@ def test_patient_measures_and_non_image_groups_are_removed(tmp_path: Path) -> No
 
 
 def test_kept_number_strings_are_scanned(tmp_path: Path) -> None:
-    """Review 2: an IS or DS value that looks like an identifier is a hit."""
+    """Checks that an IS or DS value that looks like an identifier is a hit."""
     pydicom = pytest.importorskip("pydicom")
     out, _ = _deid_one(tmp_path)
     ds = pydicom.dcmread(str(out))
@@ -656,7 +655,7 @@ def test_kept_number_strings_are_scanned(tmp_path: Path) -> None:
 
 
 def test_check_reports_bad_dates_empty_sequences_uids_and_file_meta(tmp_path: Path) -> None:
-    """Review 2: check finds free text in DA, empty removed sequences, raw UIDs, meta text."""
+    """Checks that check finds free text in DA, empty removed sequences, raw UIDs, and meta text."""
     pydicom = pytest.importorskip("pydicom")
     from pydicom.sequence import Sequence as DicomSequence
 
@@ -673,13 +672,13 @@ def test_check_reports_bad_dates_empty_sequences_uids_and_file_meta(tmp_path: Pa
         change(ds)
         leaked = _resave(ds, tmp_path / f"{key}.dcm")
         if key == "file_meta_text":
-            # save_as keeps the changed meta value only without enforce_file_format.
+            # Notes that save_as keeps the changed meta value only without enforce_file_format.
             ds.save_as(str(leaked))
         assert check_dicom_file(leaked).get(key, 0) >= 1, key
 
 
 def test_standard_prefix_instance_uid_is_mapped(tmp_path: Path) -> None:
-    """Review 2: scrub and check agree for an instance UID under 1.2.840.10008."""
+    """Checks that scrub and check agree for an instance UID under 1.2.840.10008."""
     pydicom = pytest.importorskip("pydicom")
     out, _ = _deid_one(tmp_path, sop_uid="1.2.840.10008.99.12345")
     ds = pydicom.dcmread(str(out))
@@ -689,14 +688,14 @@ def test_standard_prefix_instance_uid_is_mapped(tmp_path: Path) -> None:
 
 
 def test_file_meta_implementation_values_are_fixed(tmp_path: Path) -> None:
-    """Review 2: the source ImplementationVersionName and class UID do not stay."""
+    """Checks that the source ImplementationVersionName and class UID do not stay."""
     pydicom = pytest.importorskip("pydicom")
 
     def _meta(ds: Any) -> None:
         ds.file_meta.ImplementationVersionName = "HOSP_PC_42"
 
     src = _make_synthetic_dicom(tmp_path / "meta.dcm", mutate=_meta)
-    # pydicom sets its own name with enforce_file_format; write the raw value back.
+    # Writes the raw value back, because pydicom sets its own name with enforce_file_format.
     ds = pydicom.dcmread(str(src))
     ds.file_meta.ImplementationVersionName = "HOSP_PC_42"
     ds.save_as(str(src))
@@ -708,11 +707,10 @@ def test_file_meta_implementation_values_are_fixed(tmp_path: Path) -> None:
     assert check_dicom_file(out) == {}
 
 
-# Round 3 review regressions.
 
 
 def test_kept_and_mapped_uids_follow_the_uid_rules(tmp_path: Path) -> None:
-    """Review 3: private class OIDs and ContextGroupExtensionCreatorUID are mapped."""
+    """Checks that private class OIDs and ContextGroupExtensionCreatorUID are mapped."""
     pydicom = pytest.importorskip("pydicom")
     from pydicom.dataset import Dataset
     from pydicom.sequence import Sequence as DicomSequence
@@ -749,7 +747,7 @@ def test_kept_and_mapped_uids_follow_the_uid_rules(tmp_path: Path) -> None:
 
 
 def test_check_validates_uid_syntax_and_implementation_class_uid(tmp_path: Path) -> None:
-    """Review 3: check finds text in UI values and a source ImplementationClassUID."""
+    """Checks that check finds text in UI values and a source ImplementationClassUID."""
     pydicom = pytest.importorskip("pydicom")
     out, _ = _deid_one(tmp_path)
     assert check_dicom_file(out) == {}
@@ -772,7 +770,7 @@ def test_check_validates_uid_syntax_and_implementation_class_uid(tmp_path: Path)
 def test_write_validation_stays_on_when_global_setting_changed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Review 3 suggestion: write validation is WARN even if a caller set IGNORE."""
+    """Checks that write validation is WARN even if a caller set IGNORE."""
     pydicom = pytest.importorskip("pydicom")
     import cmr.deid.dicom as dicom_mod
 
@@ -790,15 +788,14 @@ def test_write_validation_stays_on_when_global_setting_changed(
     out, _, _ = deid_dicom_file(raw, tmp_path / "out", store, source_key="w")
     assert out is not None
     assert seen == [pydicom.config.WARN]
-    # The caller setting comes back after the write.
+    # Checks that the caller setting comes back after the write.
     assert pydicom.config.settings.writing_validation_mode == pydicom.config.IGNORE
 
 
-# Round 4 review regressions.
 
 
 def test_uids_under_2_25_are_also_remapped(tmp_path: Path) -> None:
-    """Review 4: an original UID under 2.25 is mapped, not kept as it is."""
+    """Checks that an original UID under 2.25 is mapped, not kept as it is."""
     pydicom = pytest.importorskip("pydicom")
     study = "2.25.111122223333444455556666777788889999"
     sop = "2.25.999988887777666655554444333322221111"
@@ -812,7 +809,7 @@ def test_uids_under_2_25_are_also_remapped(tmp_path: Path) -> None:
 
 
 def _jpeg_frame(comment: bytes | None) -> bytes:
-    """A minimal JPEG header: SOI, optional COM, SOS, one data byte, EOI."""
+    """Builds a minimal JPEG header: SOI, optional COM, SOS, one data byte, EOI."""
     frame = b"\xff\xd8"
     if comment is not None:
         frame += b"\xff\xfe" + (len(comment) + 2).to_bytes(2, "big") + comment
@@ -838,7 +835,7 @@ def _jpeg_mutator(comment: bytes | None) -> Callable[[Any], None]:
 
 
 def test_jpeg_comment_in_pixel_data_fails_closed(tmp_path: Path) -> None:
-    """Review 4: a JPEG COM segment with a name in the pixel data writes nothing."""
+    """Checks that a JPEG COM segment with a name in the pixel data writes nothing."""
     pytest.importorskip("pydicom")
     text = b"WANG^XIAOMING A123456789"
     raw = _make_synthetic_dicom(tmp_path / "jpeg.dcm", mutate=_jpeg_mutator(text))
@@ -853,7 +850,7 @@ def test_jpeg_comment_in_pixel_data_fails_closed(tmp_path: Path) -> None:
 
 
 def test_jpeg_without_text_segments_passes(tmp_path: Path) -> None:
-    """A JPEG frame without COM or APPn segments is not a hit."""
+    """Checks that a JPEG frame without COM or APPn segments is not a hit."""
     pytest.importorskip("pydicom")
     raw = _make_synthetic_dicom(tmp_path / "jpeg.dcm", mutate=_jpeg_mutator(None))
     store = TokenStore(private_dir=tmp_path / "priv")
@@ -874,7 +871,7 @@ def test_jpeg_without_text_segments_passes(tmp_path: Path) -> None:
 def test_pixel_bits_above_bits_stored_go_to_review(
     tmp_path: Path, signed: bool, values: list[int], flagged: bool
 ) -> None:
-    """Review 4 suggestion: bits outside BitsStored (old overlay text) need review."""
+    """Checks that bits outside BitsStored (old overlay text) need review."""
     pytest.importorskip("pydicom")
     from cmr.deid.rules import DICOM_REVIEW_PIXEL_BITS
 
@@ -894,7 +891,7 @@ def test_pixel_bits_above_bits_stored_go_to_review(
 
 
 def test_jpeg_comment_after_sos_is_found(tmp_path: Path) -> None:
-    """Review 5: a COM segment between scans (progressive JPEG) is found."""
+    """Checks that a COM segment between scans (progressive JPEG) is found."""
     pytest.importorskip("pydicom")
     import cmr.deid.dicom as dicom_mod
 
@@ -911,7 +908,7 @@ def test_jpeg_comment_after_sos_is_found(tmp_path: Path) -> None:
 
 
 def test_cs_and_tool_values_do_not_match_batch_names(tmp_path: Path) -> None:
-    """Review 5 suggestion: a batch name "Primary" does not hit ImageType or YES."""
+    """Checks that a batch name "Primary" does not hit ImageType or YES."""
     pytest.importorskip("pydicom")
 
     def _image_type(ds: Any) -> None:

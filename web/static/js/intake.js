@@ -54,7 +54,7 @@ function numIn(raw, lo, hi) {
   return Number.isFinite(v) && v >= lo && v <= hi ? v : NaN;
 }
 
-/* Return {field: key} for the current values. Same rules as validate_intake(). */
+/* Returns {field: key} for the current values. Same rules as validate_intake(). */
 function validate() {
   const err = {};
   const id = val("f_id"), name = val("f_name"), sex = val("f_sex"), birth = val("f_birthdate");
@@ -96,7 +96,7 @@ function validate() {
   return err;
 }
 
-/* Show or clear the inline error of one field. The message stays next to the field. */
+/* Shows or clears the inline error of one field. The message stays next to the field. */
 function fieldText(key, reasons) {
   if (key === "free_text_year") return t("warn.free_text_year");
   if (key === "free_text_identity") {
@@ -241,7 +241,7 @@ function clearDemo() {
   }
 }
 
-/* Read dropped folders (DataTransferItem entries). */
+/* Reads dropped folders (DataTransferItem entries). */
 async function readEntries(entry, out) {
   if (entry.isFile) {
     await new Promise((res) => entry.file((f) => { out.push(f); res(); }, () => res()));
@@ -340,7 +340,7 @@ async function inspect(series) {
   updateLiveStatus();
 }
 
-/* Return {field: key} for the picker. Same rules as the server (_frame_errors in app.py). */
+/* Returns {field: key} for the picker. Same rules as the server (_frame_errors in app.py). */
 function pickerErrors() {
   if (!isDicomSelection() || fileError() !== null) return {};
   if (!dicom || dicom.state === "loading") return { frames: "inspect_wait" };
@@ -440,7 +440,7 @@ function renderPicker() {
   showPickerErrors(touched.has("frames"));
 }
 
-/* Change one frame without a full redraw while the user drags or types (the focus stays). */
+/* Changes one frame without a full redraw while the user drags or types (the focus stays). */
 function setFrame(which, v, fromId) {
   dicom[which] = Number.isFinite(v) ? v : null;
   touched.add("frames");

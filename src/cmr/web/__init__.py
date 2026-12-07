@@ -8,14 +8,14 @@ logger = logging.getLogger("cmr.web.access")
 
 
 def create_app(**kwargs: Any):
-    """Build the Flask app (see cmr.web.app.create_app)."""
+    """Builds the Flask app (see cmr.web.app.create_app)."""
     from cmr.web.app import create_app as _create
 
     return _create(**kwargs)
 
 
 def serve(host: str = "127.0.0.1", port: int = 8786) -> None:
-    """Serve the app in this process with one thread per request.
+    """Serves the app in this process with one thread per request.
 
     The server does not fork. On macOS a forked worker cannot use Metal (MPS) reliably, and the pipeline uses MPS.
     The access log has the method, the path without the query string and the status. It has no client address.

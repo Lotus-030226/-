@@ -1,4 +1,4 @@
-"""Extra training data sources: M&Ms preprocessing and multi-source slice loading."""
+"""Preprocesses M&Ms data and loads slices from extra training data sources."""
 from __future__ import annotations
 
 import csv
@@ -54,7 +54,7 @@ _SLICE_NAME_RE = re.compile(r"^(?P<vol>.+)_slice(?P<idx>\d+)\.pt$")
 
 @dataclass(frozen=True)
 class ExtraSourceSpec:
-    """Validated configuration for one extra training source."""
+    """Holds the validated configuration for one extra training source."""
 
     path: Path
     fraction: float = 1.0
@@ -67,7 +67,7 @@ class ExtraSourceSpec:
 
 @dataclass(frozen=True)
 class LoadedExtraSource:
-    """Selected and stacked slices loaded from one extra training source."""
+    """Holds the selected and stacked slices loaded from one extra training source."""
 
     images: torch.Tensor
     labels: torch.Tensor
@@ -81,7 +81,7 @@ class LoadedExtraSource:
 
 
 def _sha256_file(path: Path) -> str:
-    """Return SHA-256 hex digest of a file."""
+    """Returns SHA-256 hex digest of a file."""
     digest = hashlib.sha256()
     with path.open("rb") as handle:
         for chunk in iter(lambda: handle.read(65536), b""):
@@ -90,7 +90,7 @@ def _sha256_file(path: Path) -> str:
 
 
 def _parse_phase_index(raw: str | None) -> int | None:
-    """Parse a non-negative integer frame index from a CSV cell."""
+    """Parses a non-negative integer frame index from a CSV cell."""
     if raw is None:
         return None
     text = raw.strip()
@@ -108,7 +108,7 @@ def _parse_phase_index(raw: str | None) -> int | None:
 
 
 def find_mnms_csv(raw_dir: Path) -> Path:
-    """Locate the M&Ms metadata CSV in raw_dir."""
+    """Locates the M&Ms metadata CSV in raw_dir."""
     default_csv = raw_dir / MNMS_DEFAULT_CSV
     if default_csv.is_file():
         return default_csv
@@ -122,7 +122,7 @@ def find_mnms_csv(raw_dir: Path) -> Path:
 
 
 def read_mnms_csv(csv_path: Path | str) -> tuple[dict[str, dict[str, Any]], str]:
-    """Read the M&Ms UTF-8 BOM CSV into a map keyed by External code."""
+    """Reads the M&Ms UTF-8 BOM CSV into a map keyed by External code."""
     path = Path(csv_path)
     if not path.is_file():
         raise FileNotFoundError(f"M&Ms CSV not found: {path}")
@@ -154,7 +154,7 @@ def read_mnms_csv(csv_path: Path | str) -> tuple[dict[str, dict[str, Any]], str]
 
 
 def remap_mnms_labels(label: np.ndarray) -> np.ndarray:
-    """Remap M&Ms labels {0:0, 1:3, 2:2, 3:1} to match ACDC labels."""
+    """Remaps M&Ms labels {0:0, 1:3, 2:2, 3:1} to match ACDC labels."""
     arr = np.asarray(label)
     if not np.isfinite(arr).all():
         raise ValueError("Label array contains non-finite values")
@@ -168,7 +168,7 @@ def remap_mnms_labels(label: np.ndarray) -> np.ndarray:
 
 
 def compute_lv_myo_contact_fraction(label_slices: Sequence[np.ndarray]) -> float | None:
-    """Return the fraction of LV boundary pixels that touch myocardium."""
+    """Returns the fraction of LV boundary pixels that touch myocardium."""
     struct = ndimage.generate_binary_structure(2, 1)
     contact_pixels = 0
     boundary_pixels = 0
@@ -197,7 +197,7 @@ def _write_qa_overlays(
     max_panels: int = 12,
     seed: int = 42,
 ) -> Path | None:
-    """Plot up to 12 random slices (3 per vendor) with remapped label overlays."""
+    """Plots up to 12 random slices (3 per vendor) with remapped label overlays."""
     if not slice_records:
         return None
     rng = random.Random(seed)
@@ -270,7 +270,7 @@ def preprocess_mnms(
     target_size: int = TARGET_SIZE,
     clip_percentiles: tuple[float, float] | list[float] = CLIP_PERCENTILES,
 ) -> dict[str, Any]:
-    """Preprocess labeled M&Ms 4D NIfTI volumes into 2D .pt training slices."""
+    """Preprocesses labeled M&Ms 4D NIfTI volumes into 2D .pt training slices."""
     if limit_cases is not None:
         if isinstance(limit_cases, bool) or not isinstance(limit_cases, int) or limit_cases < 1:
             raise ValueError(f"limit_cases must be an integer >= 1, got {limit_cases!r}")
@@ -341,7 +341,7 @@ def preprocess_mnms(
 
             img_obj = nib.load(str(img_path))
             gt_obj = nib.load(str(gt_path))
-            # Read arrays as stored without NIfTI reorientation, matching ACDC.
+            # Reads arrays as stored without NIfTI reorientation, matching ACDC.
             img_4d = np.asarray(img_obj.dataobj)
             gt_4d = np.asarray(gt_obj.dataobj)
             if img_4d.ndim != 4 or gt_4d.ndim != 4:
@@ -545,7 +545,7 @@ def preprocess_extra_source(
     target_size: int = TARGET_SIZE,
     clip_percentiles: tuple[float, float] | list[float] = CLIP_PERCENTILES,
 ) -> dict[str, Any]:
-    """Dispatch preprocessing for a supported extra source."""
+    """Dispatches preprocessing for a supported extra source."""
     name = str(source).strip().lower()
     if name == "mnms":
         return preprocess_mnms(
@@ -561,7 +561,7 @@ def preprocess_extra_source(
 
 
 def parse_extra_sources(raw: Any) -> list[ExtraSourceSpec]:
-    """Validate and parse train.extra_sources entries."""
+    """Validates and parse train.extra_sources entries."""
     if raw is None or raw == []:
         return []
     if not isinstance(raw, (list, tuple)):
@@ -630,7 +630,7 @@ def parse_extra_sources(raw: Any) -> list[ExtraSourceSpec]:
 
 
 def normalize_extra_sources_config(specs: Sequence[ExtraSourceSpec]) -> list[dict[str, Any]]:
-    """Convert validated extra source specs to a canonical JSON-safe list."""
+    """Converts validated extra source specs to a canonical JSON-safe list."""
     out: list[dict[str, Any]] = []
     for spec in specs:
         item: dict[str, Any] = {
@@ -648,7 +648,7 @@ def normalize_extra_sources_config(specs: Sequence[ExtraSourceSpec]) -> list[dic
 
 
 def compute_extra_manifests_sha256(specs: Sequence[ExtraSourceSpec]) -> str:
-    """Return SHA-256 of each extra source manifest joined by commas."""
+    """Returns SHA-256 of each extra source manifest joined by commas."""
     if not specs:
         return ""
     hashes: list[str] = []
@@ -659,7 +659,7 @@ def compute_extra_manifests_sha256(specs: Sequence[ExtraSourceSpec]) -> str:
 
 
 def _slice_key(path: Path, meta: dict[str, Any]) -> tuple[tuple[str, str], int]:
-    """Return ((patient, frame), slice_index) for volume grouping."""
+    """Returns ((patient, frame), slice_index) for volume grouping."""
     match = _SLICE_NAME_RE.match(path.name)
     vol_from_name = match.group("vol") if match else path.stem
     patient = str(meta.get("patient", ""))
@@ -678,7 +678,7 @@ def _stack_slice_context(
     slice_keys: list[tuple[tuple[str, str], int]],
     slice_context: int,
 ) -> torch.Tensor:
-    """Stack single slices or 3-slice neighbor stacks within each (patient, frame)."""
+    """Stacks single slices or 3-slice neighbor stacks within each (patient, frame)."""
     if slice_context == 1:
         return torch.stack(images)
     groups: dict[tuple[str, str], list[tuple[int, int]]] = {}
@@ -706,7 +706,7 @@ def load_extra_source(
     slice_context: int = 1,
     limit: int | None = None,
 ) -> LoadedExtraSource:
-    """Load, vendor-filter, and case-subsample slices from one extra source folder."""
+    """Loads, vendor-filter, and case-subsample slices from one extra source folder."""
     if slice_context not in (1, 3):
         raise ValueError(f"slice_context must be 1 or 3, got {slice_context}")
     train_dir = spec.path / "train"

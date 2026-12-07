@@ -1,9 +1,10 @@
-"""Identity scan of the indication and history free text before a cloud send (user decision 2026-12-06).
+"""Identity scan of the indication and history free text before a cloud send.
 
-The scan runs only when the AI mode is a cloud mode (Gemini API, or a custom endpoint that is not on this computer).
+The scan runs only when the AI mode is a cloud mode.
+Cloud modes are the Gemini API and a custom endpoint that is not on this computer.
 Local modes keep the intake check of intake.py.
-scan_free_text() returns block codes and warning codes. It never returns the matched text, so no identity goes into
-a response or a log.
+scan_free_text() returns block codes and warning codes.
+It never returns the matched text, so no identity goes into a response or a log.
 
 Block codes:
   name       the patient's own name, full or partial (2 CJK characters, or a Latin word of 3 letters or more)
@@ -69,7 +70,7 @@ _GENERIC_END = ("地區", "區域", "教學", "社區", "其他", "附近", "當
 
 
 def _cjk_parts(name: str) -> list[str]:
-    """Return the 2-character pieces of the CJK part of a name, and the Latin words of 3 letters or more."""
+    """Returns the 2-character pieces of the CJK part of a name, and the Latin words of 3 letters or more."""
     out: list[str] = []
     for run in re.findall(rf"[{_CJK}]+", name):
         if len(run) >= 2:
@@ -92,7 +93,7 @@ def _name_hit(text: str, name: str) -> bool:
 
 
 def _birth_forms(birthdate: str) -> tuple[list[str], list[re.Pattern[str]]]:
-    """Return plain strings and patterns of one birth date (YYYY-MM-DD)."""
+    """Returns plain strings and patterns of one birth date (YYYY-MM-DD)."""
     m = re.fullmatch(r"(\d{4})-(\d{2})-(\d{2})", birthdate.strip())
     if not m:
         return [], []
@@ -123,7 +124,7 @@ def _facility_hit(text: str) -> bool:
 
 
 def scan_free_text(text: str | None, *, name: str = "", birthdate: str = "", mrn: str = "") -> tuple[list[str], list[str]]:
-    """Return (block codes, warning codes) for one free-text field. Empty lists mean the text can go."""
+    """Returns (block codes, warning codes) for one free-text field. Empty lists mean the text can go."""
     text = (text or "").strip()
     if not text:
         return [], []
@@ -174,7 +175,7 @@ def _who(intake: Mapping[str, Any]) -> dict[str, str]:
 
 
 def cloud_gate(intake: dict[str, Any], form: Mapping[str, Any], cloud: bool) -> dict[str, Any] | None:
-    """Check the free text of one intake for a cloud mode. Set intake["cloud_consent"]. Return an error body or None.
+    """Checks the free text of one intake for a cloud mode. Sets intake["cloud_consent"]. Returns an error body or None.
 
     Local modes keep the current behavior. In a cloud mode, the free text goes only with consent and a clean scan.
     """
@@ -198,7 +199,7 @@ def cloud_gate(intake: dict[str, Any], form: Mapping[str, Any], cloud: bool) -> 
 
 
 def cloud_input(module5_input: dict[str, Any], intake: Mapping[str, Any], consent: bool) -> tuple[dict[str, Any], str | None, str | None]:
-    """Return (module 5 input, skip note, extra note) for a cloud send. This is the last check before the send.
+    """Returns (module 5 input, skip note, extra note) for a cloud send. This is the last check before the send.
 
     Without consent the free text is removed. With consent the scan runs again; a hit gives a skip note.
     """

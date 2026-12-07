@@ -1,4 +1,9 @@
-"""Single CLI entry point: cmr preprocess | train | tune | evaluate | fit-classifier | predict | diagnose | web | tracking | compare | export | analyze-groups | rag."""
+"""Single CLI entry point.
+
+Subcommands:
+cmr preprocess | train | tune | evaluate | fit-classifier | predict | diagnose
+| web | tracking | compare | export | analyze-groups | rag
+"""
 from __future__ import annotations
 
 import argparse
@@ -44,7 +49,7 @@ def _is_model_uri(value: str | None) -> bool:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    """Build the top-level cmr argument parser."""
+    """Builds the top-level cmr argument parser."""
     parser = argparse.ArgumentParser(
         prog="cmr",
         description="Cardiac MRI research pipeline (segmentation, clinical metrics, AHA17, disease candidates, tracking, tuning).",
@@ -404,7 +409,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def apply_overrides(config: dict, overrides: Sequence[str]) -> dict:
-    """Return a copy of config with each KEY=VALUE override applied (dotted path, YAML value)."""
+    """Returns a copy of config with each KEY=VALUE override applied (dotted path, YAML value)."""
     import copy
 
     import yaml
@@ -429,7 +434,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     if args.command == "deid":
-        # Dispatch before get_paths() and load_config(): deid never reads .env.
+        # Dispatches before get_paths() and load_config(): deid never reads .env.
         return _run_deid_command(args)
     paths = get_paths()
     cfg = load_config(args.config)
@@ -975,7 +980,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 
 def _run_deid_command(args: argparse.Namespace) -> int:
-    """Run cmr deid. Print only fixed error codes, never a path or a traceback."""
+    """Runs cmr deid. Prints only fixed error codes, never a path or a traceback."""
     from cmr.deid.run import DeidUsageError, check_paths, run_deid
 
     try:

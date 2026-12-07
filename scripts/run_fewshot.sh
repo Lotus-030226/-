@@ -4,7 +4,7 @@ set -uo pipefail
 # Evaluate later with: cmr eval-extra --vendors <VENDOR> --exclude-cases-from <run dir of the largest N>.
 # Batch 32, no test evaluation; ACDC val picks the best epoch.
 # Environment: VENDOR (default Canon), SEEDS (default 42), NS (default "5 10 20").
-# Run names: Canon keeps the old names (fewshot-canon-n<N>[-s<seed>]); another vendor uses fewshot-<vendor>-n<N>[-s<seed>].
+# Run names: Canon uses fewshot-canon-n<N>[-s<seed>]; another vendor uses fewshot-<vendor>-n<N>[-s<seed>].
 # The seed also picks the vendor cases, so each seed has its own held-out set; smaller N sets sit inside larger N sets.
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 RUN="$SCRIPT_DIR/run_remote_train.sh"

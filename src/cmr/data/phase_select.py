@@ -1,20 +1,21 @@
-"""Model-based choices for cine input: ED and ES phases, and the in-plane orientation guard.
+"""Chooses ED and ES phases and guards the in-plane orientation of cine input with the model.
 
 Array convention: array[i, j, k, t] with i = first image axis (DICOM column) and j = second
 image axis (DICOM row). The model sees plane[i, j] as (height, width) on the 256 x 256 grid.
 
 About the constants (all empirical, not validated limits):
-- ACDC_ANGLE_RANGE_DEG = 110 to 250 and ACDC_ANGLE_MEDIAN_DEG = 154 come from the ACDC training masks
-  (100 cases, ED, middle slice: minimum 117, median 154, maximum 245 degrees, angle = atan2(dj, di) of the
-  LV-to-RV vector). The plan said 100 to 180 with median 144. That was not reproduced.
-- The range is symmetric around 180 degrees. A mirror image of a heart has the angle 360 - a, which is
-  inside the range too. So the range, the model confidence and the angle penalty cannot tell a heart
-  from its mirror image. For DICOM, the header decides the mirror (see dicom_io: n . apex) and the model
-  chooses only among the 4 rotations of the allowed parity. Without a header decision, the model choice
-  stays and the result is marked unverified.
+- ACDC_ANGLE_RANGE_DEG = 110 to 250 and ACDC_ANGLE_MEDIAN_DEG = 154 come from the ACDC training masks.
+  Basis: 100 cases, ED, middle slice. Minimum 117, median 154, maximum 245 degrees.
+  Angle = atan2(dj, di) of the LV-to-RV vector.
+- The range is symmetric around 180 degrees. A mirror image of a heart has the angle 360 - a,
+  which is inside the range too. So the range, the model confidence, and the angle penalty
+  cannot tell a heart from its mirror image.
+- For DICOM, the header decides the mirror (see dicom_io: n . apex). The model chooses only
+  among the 4 rotations of the allowed parity.
+- Without a header decision, the model choice stays and the result is marked unverified.
 - ANGLE_PENALTY = 0.05 per 90 degrees only separates rotations that are both inside the range.
-- MIN_RING_FRACTION, MAX_LV_ECCENTRICITY and the slice checks were set from a few Sunnybrook series
-  by looking at the shape numbers only (not at Dice).
+- MIN_RING_FRACTION, MAX_LV_ECCENTRICITY, and the slice checks come from a few Sunnybrook series.
+  They use shape numbers only, not Dice.
 """
 from __future__ import annotations
 
@@ -48,11 +49,11 @@ TRANSFORMS: tuple[tuple[bool, bool, bool], ...] = tuple(itertools.product((False
 
 
 class OrientationError(ValueError):
-    """Raised when no in-plane transform gives a plausible short-axis heart."""
+    """Signals that no in-plane transform gives a plausible short-axis heart."""
 
 
 class PhaseChoiceError(ValueError):
-    """Raised when ED and ES cannot be chosen from the data."""
+    """Signals that ED and ES cannot be chosen from the data."""
 
 
 # ---------------------------------------------------------------------------
@@ -61,13 +62,13 @@ class PhaseChoiceError(ValueError):
 
 
 def transform_name(t: tuple[bool, bool, bool]) -> str:
-    """Return a short readable name such as 'transpose+flip_i' or 'identity'."""
+    """Returns a short readable name such as 'transpose+flip_i' or 'identity'."""
     names = [n for n, on in zip(("transpose", "flip_i", "flip_j"), t) if on]
     return "+".join(names) if names else "identity"
 
 
 def apply_transform(arr: np.ndarray, t: tuple[bool, bool, bool]) -> np.ndarray:
-    """Apply an in-plane transform to the first two axes. Transpose runs first, then the flips."""
+    """Applies an in-plane transform to the first two axes. Transpose runs first, then the flips."""
     out = arr
     if t[0]:
         out = np.swapaxes(out, 0, 1)
@@ -79,7 +80,7 @@ def apply_transform(arr: np.ndarray, t: tuple[bool, bool, bool]) -> np.ndarray:
 
 
 def transform_spacing(spacing: tuple[float, float, float], t: tuple[bool, bool, bool]) -> tuple[float, float, float]:
-    """Return the voxel spacing after a transform (a transpose swaps the in-plane values)."""
+    """Returns the voxel spacing after a transform (a transpose swaps the in-plane values)."""
     sx, sy, sz = spacing
     return (sy, sx, sz) if t[0] else (sx, sy, sz)
 
@@ -94,7 +95,7 @@ def _model_pass(
     volume: np.ndarray,
     spacing: tuple[float, float, float],
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Return (labels, max class probability), both (N, 256, 256), on the model grid."""
+    """Returns (labels, max class probability), both (N, 256, 256), on the model grid."""
     inputs, _ = prepare_volume(volume, spacing, slice_context=predictor.slice_context)
     labels: list[np.ndarray] = []
     probs: list[np.ndarray] = []
@@ -110,7 +111,7 @@ def _model_pass(
 
 @dataclass
 class OrientationScore:
-    """Result of one in-plane transform on the mid slices."""
+    """Holds the result of one in-plane transform on the mid slices."""
 
     transform: tuple[bool, bool, bool]
     confidence: float
@@ -123,7 +124,7 @@ class OrientationScore:
 
     @property
     def adjusted(self) -> float:
-        """Confidence minus the penalty for an unusual LV-to-RV angle."""
+        """Returns the confidence minus the penalty for an unusual LV-to-RV angle."""
         angle_cost = 0.0
         if self.angle_deg is not None:
             diff = abs((self.angle_deg - ACDC_ANGLE_MEDIAN_DEG + 180.0) % 360.0 - 180.0)
@@ -143,14 +144,14 @@ class OrientationScore:
 
 
 def _ring_fraction(lv: np.ndarray, myo: np.ndarray) -> float:
-    """Fraction of the 1-pixel shell around the LV cavity that is myocardium."""
+    """Returns the fraction of the 1-pixel shell around the LV cavity that is myocardium."""
     shell = ndimage.binary_dilation(lv) & ~lv
     n = int(shell.sum())
     return float((shell & myo).sum()) / n if n else 0.0
 
 
 def _eccentricity(mask: np.ndarray) -> float:
-    """Ratio of the long to the short principal axis of a binary shape."""
+    """Returns the ratio of the long to the short principal axis of a binary shape."""
     pts = np.argwhere(mask).astype(float)
     if len(pts) < 3:
         return float("inf")
@@ -215,12 +216,12 @@ def _score_labels(
 
 
 def is_mirror(t: tuple[bool, bool, bool]) -> bool:
-    """True if the transform contains a mirror (an odd number of flips and transposes)."""
+    """Returns True if the transform contains a mirror (an odd number of flips and transposes)."""
     return sum(t) % 2 == 1
 
 
 def allowed_transforms(mirror: bool | None) -> tuple[tuple[bool, bool, bool], ...]:
-    """The 4 rotations (mirror False), the 4 mirrored variants (True), or all 8 (None)."""
+    """Returns the 4 rotations (mirror False), the 4 mirrored variants (True), or all 8 (None)."""
     if mirror is None:
         return TRANSFORMS
     return tuple(t for t in TRANSFORMS if is_mirror(t) == mirror)
@@ -232,7 +233,7 @@ def orientation_search(
     spacing: tuple[float, float, float],
     transforms: tuple[tuple[bool, bool, bool], ...] = TRANSFORMS,
 ) -> list[OrientationScore]:
-    """Score in-plane transforms on the mid slices of two phases of a 4D volume."""
+    """Scores in-plane transforms on the mid slices of two phases of a 4D volume."""
     n_t = data.shape[3]
     phases = sorted({0, n_t // 3}) if n_t > 1 else [0]
     scores: list[OrientationScore] = []
@@ -259,10 +260,10 @@ def choose_orientation(
     spacing: tuple[float, float, float],
     mirror: bool | None = None,
 ) -> tuple[tuple[bool, bool, bool], list[OrientationScore]]:
-    """Pick the transform with the highest adjusted confidence among the plausible ones.
-
-    mirror restricts the search to rotations (False), to mirrored variants (True), or none (None).
-    Raise OrientationError if no transform gives a plausible short-axis heart.
+    """Picks the transform with the highest adjusted confidence among the plausible ones.
+    
+    mirror restricts the search: rotations only (False), mirrored variants only (True), or all (None).
+    Raises OrientationError if no transform gives a plausible short-axis heart.
     """
     scores = orientation_search(predictor, data, spacing, allowed_transforms(mirror))
     valid = [s for s in scores if s.valid]
@@ -292,11 +293,11 @@ MIN_ROUND_SLICE_FRACTION = 0.6
 
 @dataclass
 class SeriesCheck:
-    """Shape check of a stack on all slices: LV roundness. area_trend is reported only.
-
-    An LV area trend along the stack was tried and dropped: on real short-axis stacks that reach beyond
-    the base the area rises and falls (rank correlation 0.38 and 0.48 on two Sunnybrook short-axis
-    stacks), like in a long-axis stack (0.09). Only the axis prior and the roundness separate stacks.
+    """Holds the shape check of a stack on all slices: LV roundness. area_trend is for the report only.
+    
+    The area trend cannot separate stacks. On real short-axis stacks that reach beyond the base,
+    the area rises and falls (rank correlation 0.38 and 0.48). A long-axis stack behaves the same (0.09).
+    Only the axis prior and the roundness separate stacks.
     """
 
     ok: bool
@@ -308,9 +309,9 @@ class SeriesCheck:
 
 
 def stack_shape_check(labels: np.ndarray) -> tuple[bool, str, float | None, float | None]:
-    """Check LV roundness on all slices of a stack of predicted label planes (N, H, W).
-
-    Return (ok, reason, round slice fraction, area trend). The area trend is for the report only.
+    """Checks LV roundness on all slices of a stack of predicted label planes (N, H, W).
+    
+    Returns (ok, reason, round slice fraction, area trend). The area trend is for the report only.
     """
     areas, eccs = [], []
     for k in range(labels.shape[0]):
@@ -336,7 +337,7 @@ def series_model_check(
     spacing: tuple[float, float, float],
     mirror: bool | None,
 ) -> SeriesCheck:
-    """Model check of a candidate stack: mid-slice structure check, then roundness on all slices."""
+    """Checks a candidate stack with the model: mid-slice structure check, then roundness on all slices."""
     try:
         transform, scores = choose_orientation(predictor, data, spacing, mirror)
     except OrientationError as exc:
@@ -357,7 +358,7 @@ def predict_all_phases(
     data: np.ndarray,
     spacing: tuple[float, float, float],
 ) -> np.ndarray:
-    """Predict the native-grid mask of every phase. Return a uint8 array (i, j, k, t)."""
+    """Predicts the native-grid mask of every phase. Returns a uint8 array (i, j, k, t)."""
     masks = np.zeros(data.shape, dtype=np.uint8)
     for t in range(data.shape[3]):
         masks[..., t], _ = predictor.predict(data[..., t], spacing)
@@ -365,7 +366,7 @@ def predict_all_phases(
 
 
 def lv_cavity_volumes_ml(masks: np.ndarray, spacing: tuple[float, float, float]) -> np.ndarray:
-    """LV cavity volume per phase in mL: LV area times slice step, summed over the slices."""
+    """Returns the LV cavity volume per phase in mL: LV area times slice step, summed over the slices."""
     sx, sy, sz = spacing
     counts = (masks == LV).sum(axis=(0, 1, 2)).astype(float)
     return counts * sx * sy * sz / 1000.0
@@ -373,7 +374,7 @@ def lv_cavity_volumes_ml(masks: np.ndarray, spacing: tuple[float, float, float])
 
 @dataclass
 class PhaseChoice:
-    """ED and ES phase indices (0-based) and how they were chosen."""
+    """Holds the ED and ES phase indices (0-based) and the way the code chose them."""
 
     ed: int
     es: int | None
@@ -391,10 +392,11 @@ def choose_ed_es(
     es: int | None = None,
     strict: bool = True,
 ) -> PhaseChoice:
-    """Choose ED as the largest LV volume and ES as the smallest.
+    """Chooses ED as the largest LV volume and ES as the smallest.
 
-    ed and es are optional 0-based user hints. If the automatic choice is not reliable and
-    the hints do not cover it, raise PhaseChoiceError (strict) or return reliable=False.
+    ed and es are optional 0-based user hints.
+    If the automatic choice is not reliable and the hints do not cover it, the function acts by mode.
+    In strict mode, it raises PhaseChoiceError. Otherwise it returns reliable=False.
     """
     vols = np.asarray(lv_volumes_ml, dtype=float)
     n = int(vols.shape[0])

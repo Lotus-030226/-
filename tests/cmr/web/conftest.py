@@ -32,7 +32,7 @@ def _metric(value: float, unit: str) -> dict[str, Any]:
 
 
 def synthetic_case(height: float | None = 172.0, weight: float | None = 68.0) -> dict[str, Any]:
-    """Return a small case.json with made-up values (no dataset values)."""
+    """Returns a small case.json with made-up values (no dataset values)."""
     cm = {
         "bsa_m2": _metric(1.802, "m2"), "lv_edv_ml": _metric(150.0, "mL"), "lv_esv_ml": _metric(60.0, "mL"),
         "lv_sv_ml": _metric(90.0, "mL"), "lv_ef_pct": _metric(60.0, "%"), "rv_edv_ml": _metric(160.0, "mL"),
@@ -64,7 +64,7 @@ def synthetic_case(height: float | None = 172.0, weight: float | None = 68.0) ->
 
 
 class FakeDiagnose:
-    """Write the files that run_diagnose writes and record the call. An optional gate blocks the run."""
+    """Writes the files that run_diagnose writes and records the call. An optional gate blocks the run."""
 
     def __init__(self) -> None:
         self.calls: list[dict[str, Any]] = []
@@ -97,7 +97,7 @@ class FakeDiagnose:
 
 @pytest.fixture(autouse=True)
 def no_pdf_browser(monkeypatch):
-    """Write a small PDF file instead of starting a browser."""
+    """Writes a small PDF file instead of starting a browser."""
     from cmr.web import report as rpt
 
     def fake_build_pdf(md_text, html_text, pdf_path, html_path=None):

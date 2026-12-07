@@ -1,4 +1,4 @@
-"""De-identification rules, patterns, and checklists."""
+"""Holds de-identification rules, patterns, and checklists."""
 from __future__ import annotations
 
 from datetime import date
@@ -25,7 +25,7 @@ TOKEN_PREFIXES: dict[str, str] = {
 
 _PREFIX_GROUP = "|".join(sorted(set(TOKEN_PREFIXES.values()) | {"PT"}))
 
-# Match generated de-identification tokens and output DICOM file names.
+# Matches generated de-identification tokens and output DICOM file names.
 # No leading boundary: a token can follow a letter, as in "A" + token after a digit run.
 SAFE_TOKEN_RE = re.compile(
     rf"(?:(?:{_PREFIX_GROUP})_[0-9a-f]{{12}}|IM-[0-9a-f]{{12}}-\d+(?:_\d+)?(?:\.dcm)?)(?![A-Za-z0-9_])"
@@ -111,7 +111,7 @@ _COMPACT_DATE_RE = re.compile(r"^(\d{4})(\d{2})(\d{2})$")
 
 
 def is_plausible_date(candidate: str) -> bool:
-    """Return False only for a compact YYYYMMDD value that is not a real date."""
+    """Returns False only for a compact YYYYMMDD value that is not a real date."""
     match = _COMPACT_DATE_RE.fullmatch(candidate.strip())
     if not match:
         return True
@@ -143,7 +143,7 @@ FIELD_LABEL_RE = re.compile(
     re.IGNORECASE,
 )
 
-# Stop label capture if another known field label starts on the same line.
+# Stops label capture if another known field label starts on the same line.
 # The next label ends a label value. Known Chinese labels need no space before
 # them. Any other label needs a space (or "|") before it: 1 to 6 CJK characters,
 # a known English multi-word label, or one English word, then [:：=].
@@ -402,7 +402,7 @@ DICOM_REMOVE_KEYWORDS: frozenset[str] = frozenset({
     "SelectorDSValue",
 })
 
-# Allow list (PS3.15 Basic Application Level Confidentiality Profile).
+# Allows list (PS3.15 Basic Application Level Confidentiality Profile).
 # Text VR values stay only when the keyword is on this list.
 DICOM_TEXT_VRS: frozenset[str] = frozenset({"AE", "LO", "LT", "SH", "ST", "UC", "UR", "UT"})
 DICOM_BINARY_VRS: frozenset[str] = frozenset({"OB", "OD", "OF", "OL", "OV", "OW"})
@@ -424,8 +424,8 @@ DICOM_KEEP_TEXT_KEYWORDS: frozenset[str] = frozenset({
     "DimensionDescriptionLabel",
 })
 
-# Standard code values that look like an identifier (a long digit run) stay
-# unflagged only with a standard coding scheme and the scheme's code shape.
+# Standard code values can look like an identifier (a long digit run).
+# They stay unflagged only with a standard coding scheme and the code shape of that scheme.
 # CodeMeaning and all other text get the full scan.
 DICOM_STANDARD_CODE_SHAPES: dict[str, re.Pattern[str]] = {
     "DCM": re.compile(r"^\d{5,6}$"),
@@ -569,12 +569,12 @@ DICOM_EXTENSIONS: frozenset[str] = frozenset({".dcm", ".dicom"})
 
 
 def is_token(value: str) -> bool:
-    """Return True when value is already a generated de-identification token."""
+    """Returns True when value is already a generated de-identification token."""
     return bool(TOKEN_FULL_RE.fullmatch(value.strip()))
 
 
 def is_valid_taiwan_id(candidate: str) -> bool:
-    """Validate a Taiwan national ID or resident certificate number by checksum."""
+    """Validates a Taiwan national ID or resident certificate number by checksum."""
     text = candidate.strip().upper()
     if len(text) != 10 or text[0] not in TAIWAN_ID_LETTER_MAP:
         return False
@@ -633,7 +633,7 @@ _PERSONAL_WORDS: dict[str, str] = {
 # "PATIENTNAME", "fullname", "patientid", "referringPhysician".
 _COMPACT_NAME_SUFFIXES: tuple[str, ...] = ("name", "physician", "doctor")
 _COMPACT_ID_PREFIXES: tuple[str, ...] = ("patient", "pt", "subject", "person", "chart", "medicalrecord")
-# Chinese words before 名稱 that make it a technical name (drug, exam, series, file).
+# Lists Chinese words before 名稱 that make it a technical name (drug, exam, series, file).
 _TECHNICAL_CJK_WORDS: tuple[str, ...] = ("藥", "檢查", "序列", "檔案", "設備", "項目", "系列", "儀器")
 # Words before "name" that make it a technical name, not a person name.
 _TECHNICAL_NAME_WORDS: frozenset[str] = frozenset({
@@ -644,15 +644,15 @@ _TECHNICAL_NAME_WORDS: frozenset[str] = frozenset({
 
 
 def classify_personal_field(field_name: str) -> str | None:
-    """Return a token kind if field_name is a personal data column or key."""
-    # Split camelCase such as PatientID before lowercasing.
+    """Returns a token kind if field_name is a personal data column or key."""
+    # Splits camelCase such as PatientID before lowercasing.
     spaced = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", field_name.strip())
     cleaned = re.sub(r"[\s\-.]+", "_", spaced.lower()).strip("_")
     exact = PERSONAL_FIELD_KINDS.get(cleaned)
     if exact is not None:
         return exact
     if cleaned.startswith("n_"):
-        # Count keys in report.json ("n_name", "n_patient_id") hold numbers only.
+        # Counts keys in report.json ("n_name", "n_patient_id") hold numbers only.
         return None
     for part, kind in _PERSONAL_SUBSTRINGS:
         if part in cleaned:
@@ -683,18 +683,18 @@ def classify_personal_field(field_name: str) -> str | None:
 
 
 def protected_token_spans(text: str) -> list[tuple[int, int]]:
-    """Return spans of existing de-identification tokens in text."""
+    """Returns spans of existing de-identification tokens in text."""
     return [(m.start(), m.end()) for m in SAFE_TOKEN_RE.finditer(text)]
 
 
 def inside_any(span: tuple[int, int], spans: list[tuple[int, int]]) -> bool:
-    """Return True if span is fully inside one interval in spans."""
+    """Returns True if span is fully inside one interval in spans."""
     start, end = span
     return any(other_start <= start and end <= other_end for other_start, other_end in spans)
 
 
 def overlaps_any(span: tuple[int, int], spans: list[tuple[int, int]]) -> bool:
-    """Return True if span overlaps any interval in spans."""
+    """Returns True if span overlaps any interval in spans."""
     start, end = span
     for other_start, other_end in spans:
         if start < other_end and end > other_start:

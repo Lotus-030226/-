@@ -1,4 +1,4 @@
-"""Check an LLM draft against the measurements and the retrieved passages.
+"""Checks an LLM draft against the measurements and the retrieved passages.
 
 The checks reuse the helpers of cmr.rag.evaluate (citations, number matching) and cmr.rag.prompt (refusal).
 A failed check never edits the draft. It only marks the draft needs_review.
@@ -94,7 +94,7 @@ def _negated(text: str, start: int, words_back: int = 3, chars_back: int = 4) ->
 
 
 def _texts(data: Mapping[str, Any]) -> Iterator[tuple[str, str]]:
-    """Yield (location, text) for every free-text field of a parsed draft. List items carry their index."""
+    """Yields (location, text) for every free-text field of a parsed draft. List items carry their index."""
     for idx, cand in enumerate(data.get("candidates") or []):
         if not isinstance(cand, dict):
             continue
@@ -113,7 +113,7 @@ def _texts(data: Mapping[str, Any]) -> Iterator[tuple[str, str]]:
 
 
 def find_strong_wording(data: Mapping[str, Any] | None) -> list[dict[str, str]]:
-    """Return phrases that state a disease more strongly than 'candidate'.
+    """Returns phrases that state a disease more strongly than 'candidate'.
 
     Two rules apply. (1) A blacklist of strong phrases, unless a negation stands in the same clause.
     (2) A whitelist: a sentence that names a disease must also hold a hedge word (candidate, may, suggest, ...).
@@ -195,7 +195,7 @@ _SENT_RE = re.compile(r"(?<!\d)[.](?!\d)|[;!?。；！？\n]")
 
 
 def _mask_dots(text: str) -> str:
-    """Keep abbreviations such as e.g. and i.e. from ending a sentence. The text length stays the same."""
+    """Keeps abbreviations such as e.g. and i.e. from ending a sentence. The text length stays the same."""
     return _ABBREV_RE.sub(lambda m: m.group(0)[:-1] + " ", text)
 
 
@@ -220,7 +220,7 @@ _ABBREV_RE = re.compile(r"\b(?:e\.g|i\.e|vs|approx|etc|cf)\.", re.IGNORECASE)
 
 
 def _segment_key_check(key: str, raw: str, val: float, case: Mapping[str, Any]) -> bool | None:
-    """Check `basal_anterior_wall_thickening_pct=2.65` style evidence by segment key. None: not a segment key
+    """Checks `basal_anterior_wall_thickening_pct=2.65` style evidence by segment key. None: not a segment key
     or no segment values in the case. The sign must match."""
     parts = key.lower().split("_")
     if len(parts) < 3 or parts[0] not in {"basal", "mid", "apical"}:
@@ -247,7 +247,7 @@ def _segment_key_check(key: str, raw: str, val: float, case: Mapping[str, Any]) 
 def _segment_check(
     clause: str, pos: int, raw: str, val: float, case: Mapping[str, Any], vocab: set[str], keys: tuple[str, ...]
 ) -> bool | None:
-    """Check a segment-level number (thickening or thickness of a named wall).
+    """Checks a segment-level number (thickening or thickness of a named wall).
 
     True: it matches a value of the named AHA segment(s) or the case-level metric.
     None: the case holds no AHA segment values (for example removed because the orientation is unverified).
@@ -294,15 +294,16 @@ def _relation_ok(op: str, measured: float, claimed: float, pct: bool) -> bool:
 def check_numbers(
     data: Mapping[str, Any], case: Mapping[str, Any], passages: Sequence[Any], *, include_classifier: bool = True
 ) -> dict[str, Any]:
-    """Check every number of the draft against the metric it names.
+    """Checks every number of the draft against the metric it names.
 
-    - A number is bound to the last metric name before it in the same clause. It must match that metric only
-      (percent or fraction, rounding tolerated).
-    - After a threshold word (above, <=, 低於, ...) the claimed relation must hold for the measured value,
-      and the threshold must come from a retrieved passage or the case.
-    - Classifier probabilities are accepted only next to a word like probability or 機率.
-    - A number without a metric name is unverified, unless a citation marker follows it or a time unit.
-    - A clause that talks about earlier values (from, previous, improved, 之前, ...) makes all its numbers unverified.
+    - A number binds to the last metric name before it in the same clause.
+      It must match that metric only (percent or fraction, rounding tolerated).
+    - After a threshold word (above, <=, 低於, ...), the claimed relation must hold for the measured value.
+    - The threshold must come from a retrieved passage or the case.
+    - Classifier probabilities pass only next to a word like probability or 機率.
+    - A number without a metric name is unverified.
+      A following citation marker or a time unit makes it pass.
+    - A clause about earlier values (from, previous, improved, 之前, ...) makes all its numbers unverified.
     Returns counts, the list of unsupported numbers and "marks": {location: [[start, end, "ok"|"unverified"], ...]}.
     """
     metrics = case.get("clinical_metrics") or {}
@@ -411,7 +412,7 @@ def validate_reply(
     raw_text: str = "",
     include_classifier: bool = True,
 ) -> dict[str, Any]:
-    """Validate one reply. case is the de-identified case that went into the prompt.
+    """Validates one reply. case is the de-identified case that went into the prompt.
 
     Returns {"status": "ok" | "needs_review", "issues": [...], ...}. Each issue has a code and a detail.
     """

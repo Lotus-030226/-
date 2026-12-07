@@ -1,4 +1,4 @@
-"""Tests for RAG corpus ingestion, path safety, numpy cosine vector store, and query templates."""
+"""Tests RAG corpus ingestion, path safety, the numpy cosine vector store and query templates."""
 from __future__ import annotations
 
 import json
@@ -20,7 +20,7 @@ from cmr.rag.index import HashingEmbedder, VectorIndex, build_index, build_query
 def test_pdf_chunking_keeps_page_heading_and_overlap(
     tmp_path: Path, make_pdf: Callable[[Path, list[list[str]]], Path]
 ) -> None:
-    """Chunking preserves PDF page numbers, section headings, and overlap across long sections."""
+    """Checks that chunking keeps PDF page numbers, section headings and overlap across long sections."""
     pytest.importorskip("pypdf")
     page1 = [
         "1. Dilated Cardiomyopathy Criteria",
@@ -55,7 +55,7 @@ def test_pdf_chunking_keeps_page_heading_and_overlap(
 def test_corpus_manifest_controls_document_list(
     tmp_path: Path, make_pdf: Callable[[Path, list[list[str]]], Path]
 ) -> None:
-    """Corpus discovery reads a manifest list so adding documents needs no code change."""
+    """Checks that corpus discovery reads a manifest list, so adding documents needs no code change."""
     pytest.importorskip("pypdf")
     corpus_dir = tmp_path / "corpus"
     corpus_dir.mkdir()
@@ -75,7 +75,7 @@ def test_corpus_manifest_controls_document_list(
 
 
 def test_corpus_discovery_rejects_traversal_absolute_and_symlinks(tmp_path: Path) -> None:
-    """Corpus discovery refuses absolute paths, '..', and symlinks escaping corpus_dir."""
+    """Checks that corpus discovery refuses absolute paths, '..' and symlinks that escape corpus_dir."""
     corpus_dir = tmp_path / "corpus"
     corpus_dir.mkdir()
     outside = tmp_path / "secret.txt"
@@ -83,23 +83,23 @@ def test_corpus_discovery_rejects_traversal_absolute_and_symlinks(tmp_path: Path
     inside = corpus_dir / "guide.txt"
     inside.write_text("1. Guideline\nValid guideline text inside corpus.", encoding="utf-8")
 
-    # Manifest with absolute path must fail.
+    # A manifest with an absolute path must fail.
     abs_manifest = tmp_path / "abs.txt"
     abs_manifest.write_text(f"{outside}\n", encoding="utf-8")
     with pytest.raises(ValueError, match="relative"):
         discover_corpus_files(corpus_dir, manifest_path=abs_manifest)
 
-    # Manifest with '..' traversal must fail.
+    # A manifest with '..' traversal must fail.
     dotdot_manifest = tmp_path / "dotdot.txt"
     dotdot_manifest.write_text("../secret.txt\n", encoding="utf-8")
     with pytest.raises(ValueError, match="relative"):
         discover_corpus_files(corpus_dir, manifest_path=dotdot_manifest)
 
-    # Explicit file_list with traversal must fail.
+    # An explicit file_list with traversal must fail.
     with pytest.raises(ValueError, match="relative"):
         discover_corpus_files(corpus_dir, file_list=["../secret.txt"])
 
-    # Symlink escaping corpus_dir must fail in both directory scan and manifest mode.
+    # A symlink that escapes corpus_dir must fail in directory scan and in manifest mode.
     link = corpus_dir / "escape.txt"
     link.symlink_to(outside)
     with pytest.raises(ValueError, match="escapes"):
@@ -112,7 +112,7 @@ def test_corpus_discovery_rejects_traversal_absolute_and_symlinks(tmp_path: Path
 
 
 def test_numpy_store_search_returns_planted_passage_and_recall_at_3(tmp_path: Path) -> None:
-    """Numpy cosine store persists index.npz/passages.jsonl/manifest and returns the planted passage first."""
+    """Checks that the numpy cosine store persists index.npz, passages.jsonl and the manifest, and returns the planted passage first."""
     corpus_dir = tmp_path / "corpus"
     corpus_dir.mkdir()
     (corpus_dir / "esc_guidelines.txt").write_text(
@@ -169,7 +169,7 @@ def test_numpy_store_search_returns_planted_passage_and_recall_at_3(tmp_path: Pa
 
 
 def test_atomic_build_index_failure_preserves_old_index(tmp_path: Path) -> None:
-    """When build_index fails midway, the previous index directory remains intact."""
+    """Checks that the previous index directory stays intact when build_index fails midway."""
     corpus_dir = tmp_path / "corpus"
     corpus_dir.mkdir()
     (corpus_dir / "doc1.txt").write_text(
@@ -203,7 +203,7 @@ def test_atomic_build_index_failure_preserves_old_index(tmp_path: Path) -> None:
             overwrite=True,
         )
 
-    # Verify old index and manifest are completely untouched and no temp sibling remains.
+    # Verifies that the old index and manifest are untouched and no temp sibling remains.
     current_manifest = json.loads((index_dir / "index_manifest.json").read_text(encoding="utf-8"))
     assert current_manifest == old_manifest
     reloaded = VectorIndex(index_dir, embedder=embedder)
@@ -212,7 +212,7 @@ def test_atomic_build_index_failure_preserves_old_index(tmp_path: Path) -> None:
 
 
 def test_fixed_template_query_builder_uses_measurements_only_without_disease_names() -> None:
-    """Query builder outputs measurement findings only and never includes disease names or classifier labels."""
+    """Checks that the query builder outputs measurement findings only, with no disease names or classifier labels."""
     hcm_case: dict[str, Any] = {
         "case_id": "case_abc123",
         "clinical_metrics": {

@@ -1,4 +1,4 @@
-"""Embedding backends, numpy cosine vector store, and measurement-only query builder."""
+"""Provides embedding backends, a numpy cosine vector store and a measurement-only query builder."""
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
@@ -28,22 +28,22 @@ _WORD_RE = re.compile(r"[a-z0-9]+")
 
 
 class Embedder(Protocol):
-    """Protocol for dense text embedders."""
+    """Defines the protocol for dense text embedders."""
 
     model_name: str
 
     def embed_documents(self, texts: Sequence[str]) -> list[list[float]]:
-        """Embed a sequence of corpus passages."""
+        """Embeds a sequence of corpus passages."""
         ...
 
     def embed_query(self, text: str) -> list[float]:
-        """Embed a single query string."""
+        """Embeds a single query string."""
         ...
 
 
 @dataclass(frozen=True)
 class RetrievedPassage:
-    """A passage returned by vector search with its cosine similarity score."""
+    """Holds a passage that vector search returns, with its cosine similarity score."""
 
     passage_id: str
     doc_id: str
@@ -54,12 +54,12 @@ class RetrievedPassage:
     score: float
 
     def to_dict(self) -> dict[str, Any]:
-        """Convert this retrieved passage to a JSON-serializable dict."""
+        """Converts this retrieved passage to a JSON-serializable dict."""
         return asdict(self)
 
 
 class HashingEmbedder:
-    """Deterministic offline bag-of-words and n-gram embedder for tests (no model download)."""
+    """Embeds text offline with a deterministic bag-of-words and n-gram model. Tests use it (no model download)."""
 
     def __init__(self, dim: int = 256, model_name: str = "hashing-offline") -> None:
         if dim <= 0:
@@ -98,7 +98,7 @@ class HashingEmbedder:
 
 
 class BgeM3Embedder:
-    """Lazy-loaded sentence-transformers BAAI/bge-m3 embedder for local Mac runs."""
+    """Embeds text with sentence-transformers BAAI/bge-m3 for local Mac runs. It loads the model lazily."""
 
     def __init__(
         self,
@@ -159,7 +159,7 @@ class BgeM3Embedder:
 
 
 def _normalize_rows(matrix: np.ndarray) -> np.ndarray:
-    """Normalize each row of a float32 matrix to unit L2 norm."""
+    """Normalizes each row of a float32 matrix to unit L2 norm."""
     arr = np.asarray(matrix, dtype=np.float32)
     if arr.size == 0:
         return arr.reshape((0, 0)).astype(np.float32)
@@ -173,7 +173,7 @@ def _normalize_rows(matrix: np.ndarray) -> np.ndarray:
 
 
 def _atomic_write_text(path: Path, text: str) -> None:
-    """Write text atomically to path using a sibling temporary file."""
+    """Writes text atomically to path using a sibling temporary file."""
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
     tmp_path = Path(tmp_name)
@@ -189,7 +189,7 @@ def _atomic_write_text(path: Path, text: str) -> None:
 
 
 def _atomic_save_npz(path: Path, *, embeddings: np.ndarray, passage_ids: Sequence[str]) -> None:
-    """Write float32 vectors and passage IDs atomically to an .npz file."""
+    """Writes float32 vectors and passage IDs atomically to an .npz file."""
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
     tmp_path = Path(tmp_name)
@@ -209,7 +209,7 @@ def _atomic_save_npz(path: Path, *, embeddings: np.ndarray, passage_ids: Sequenc
 
 
 class VectorIndex:
-    """Numpy-backed exact cosine vector store for clinical guideline passages."""
+    """Stores clinical guideline passages and searches them by exact cosine similarity (numpy)."""
 
     def __init__(
         self,
@@ -282,7 +282,7 @@ class VectorIndex:
         )
 
     def reset(self) -> None:
-        """Clear stored vectors and passages."""
+        """Clears stored vectors and passages."""
         self._passages = []
         self._id_to_pos = {}
         self._vectors = np.zeros((0, 0), dtype=np.float32)
@@ -291,11 +291,11 @@ class VectorIndex:
             self._passages_path().unlink(missing_ok=True)
 
     def count(self) -> int:
-        """Return the number of indexed passages."""
+        """Returns the number of indexed passages."""
         return len(self._passages)
 
     def upsert_passages(self, passages: Sequence[Passage], *, batch_size: int = 64) -> int:
-        """Embed passages, normalize float32 vectors, and persist to disk."""
+        """Embeds passages, normalizes float32 vectors and persists them to disk."""
         if not passages:
             return 0
 
@@ -339,7 +339,7 @@ class VectorIndex:
         return len(passages)
 
     def query(self, query_text: str, *, top_k: int = 4) -> list[RetrievedPassage]:
-        """Retrieve top_k passages by exact cosine similarity."""
+        """Retrieves top_k passages by exact cosine similarity."""
         n_stored = self.count()
         if n_stored == 0 or top_k <= 0:
             return []
@@ -377,14 +377,14 @@ class VectorIndex:
         return scored_items[:k]
 
     def get_passage(self, passage_id: str) -> Passage | None:
-        """Fetch one passage by ID, or return None if absent."""
+        """Fetches one passage by ID, or returns None if absent."""
         pos = self._id_to_pos.get(passage_id)
         if pos is None:
             return None
         return self._passages[pos]
 
     def get_all_passages(self) -> list[Passage]:
-        """Return all passages stored in the index."""
+        """Returns all passages stored in the index."""
         return list(self._passages)
 
 
@@ -428,7 +428,7 @@ def _dominant_aha_level(case: dict[str, Any], key: str, *, pick_max: bool = True
 
 
 def build_query_from_case(case: dict[str, Any]) -> str:
-    """Build a deterministic retrieval query from imaging measurements without disease names."""
+    """Builds a deterministic retrieval query from imaging measurements without disease names."""
     findings: list[str] = []
 
     lv_ef = _metric_value(case, "lv_ef_pct")
@@ -492,7 +492,7 @@ def resolve_embedder(
     revision: str | None = None,
     device: str | None = None,
 ) -> Embedder:
-    """Resolve an embedder by name ('hashing'/'hashing-offline' or a SentenceTransformer model id)."""
+    """Resolves an embedder by name ('hashing'/'hashing-offline' or a SentenceTransformer model id)."""
     norm = (embedding_model or DEFAULT_EMBEDDING_MODEL).strip()
     if norm.lower() in ("hashing", "hashing-offline"):
         return HashingEmbedder(model_name="hashing-offline")
@@ -503,7 +503,7 @@ def resolve_embedder(
 
 
 def _swap_directory_atomic(tmp_dir: Path, dest: Path) -> None:
-    """Replace dest with tmp_dir using a sibling backup to preserve old data on failure."""
+    """Replaces dest with tmp_dir using a sibling backup to preserve old data on failure."""
     if not dest.exists():
         os.replace(tmp_dir, dest)
         return
@@ -535,7 +535,7 @@ def build_index(
     drop_references: bool = True,
     embedding_device: str | None = None,
 ) -> dict[str, Any]:
-    """Build and atomically persist the local numpy vector index from guideline files."""
+    """Builds and atomically persists the local numpy vector index from guideline files."""
     dropped_counts: dict[str, int] = {}
     passages, files = build_corpus(
         corpus_dir,

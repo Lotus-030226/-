@@ -1,4 +1,4 @@
-"""Inspect step of a DICOM upload: series, phases, slices, small thumbnails and the automatic ED and ES choice.
+"""Provides the inspect step of a DICOM upload: series, phases, slices, small thumbnails and the automatic ED and ES choice.
 
 The user picks the ED and ES frames (1-based) on the intake page from this data. Nothing here goes to a language
 model. The output holds no UID, no series description, no file name and no patient tag: a series is known by its
@@ -44,7 +44,7 @@ def _png_data_uri(img: np.ndarray) -> str:
 
 
 def thumbnails(data: np.ndarray) -> list[str]:
-    """Return one PNG data URI per phase: the middle slice, in the DICOM display order (rows down, columns right)."""
+    """Returns one PNG data URI per phase: the middle slice, in the DICOM display order (rows down, columns right)."""
     k = data.shape[2] // 2
     mid = data[:, :, k, :].astype(np.float32)  # (i=col, j=row, t)
     lo, hi = np.percentile(mid, 1.0), np.percentile(mid, 99.5)
@@ -64,13 +64,17 @@ AutoFn = Callable[[dicom_io.CineVolume, dicom_io.SeriesInfo], "dict[str, Any] | 
 
 
 def inspect_dicom(path: Path | str, *, series: str | None = None, auto_fn: AutoFn | None = None) -> dict[str, Any]:
-    """Read a DICOM upload (zip, folder or files). Return the series list and, for one chosen series, the frames.
+    """Reads a DICOM upload (zip, folder or files).
+
+    The function returns the series list. For one chosen series, it also returns the frames.
 
     Result keys:
       series    candidate short-axis cine series: id (hash label), phases, slices
       chosen    the id of the inspected series, or None when the user must pick one first
-      frames    for the chosen series: n_phases, n_slices, thumbs (data URIs), auto ({ed, es, reliable} 1-based or
-                None), auto_note (a fixed code when there is no automatic choice)
+      frames    for the chosen series:
+                n_phases, n_slices, thumbs (data URIs),
+                auto ({ed, es, reliable} 1-based, or None),
+                auto_note (a fixed code when there is no automatic choice)
     """
     try:
         source, cat = dicom_io.open_catalogue(path)
@@ -119,7 +123,7 @@ def inspect_dicom(path: Path | str, *, series: str | None = None, auto_fn: AutoF
 
 
 def model_auto_fn(predictor: Any) -> AutoFn:
-    """Return an auto_fn that runs the pipeline's ED and ES choice (orientation guard, all phases, LV volumes)."""
+    """Returns an auto_fn that runs the pipeline's ED and ES choice (orientation guard, all phases, LV volumes)."""
 
     def run(vol: dicom_io.CineVolume, series: dicom_io.SeriesInfo) -> dict[str, Any] | None:
         from cmr.data.phase_select import (

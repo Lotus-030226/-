@@ -1,4 +1,4 @@
-"""Environment, hardware, git, and reproducibility hash tags."""
+"""Collects environment, hardware, git, and reproducibility hash tags."""
 from __future__ import annotations
 
 import hashlib
@@ -12,7 +12,7 @@ from typing import Any
 
 
 def sha256_file(path: Path | str | None) -> str | None:
-    """Return SHA-256 hex digest of a file, or None if missing or unreadable."""
+    """Returns SHA-256 hex digest of a file, or None if missing or unreadable."""
     if path is None:
         return None
     try:
@@ -29,7 +29,7 @@ def sha256_file(path: Path | str | None) -> str | None:
 
 
 def sha256_dict(payload: dict[str, Any]) -> str:
-    """Return deterministic SHA-256 hex digest of a JSON-serializable mapping."""
+    """Returns deterministic SHA-256 hex digest of a JSON-serializable mapping."""
     canonical = json.dumps(payload, sort_keys=True, default=str, separators=(",", ":"))
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
@@ -40,7 +40,7 @@ def flatten_params(
     prefix: str = "",
     max_len: int = 500,
 ) -> dict[str, str]:
-    """Flatten nested config dicts into dot-separated string parameter pairs."""
+    """Flattens nested config dicts into dot-separated string parameter pairs."""
     flat: dict[str, str] = {}
     for key, value in mapping.items():
         full_key = f"{prefix}.{key}" if prefix else str(key)
@@ -57,7 +57,7 @@ def flatten_params(
 
 
 def _lookup_git_env(suffix: str, env_prefix: str | None = None) -> str | None:
-    """Look up a git env override by explicit prefix, standard name, or *_GIT_<suffix>."""
+    """Looks up a git env override by explicit prefix, standard name, or *_GIT_<suffix>."""
     candidates: list[str] = []
     if env_prefix:
         candidates.append(f"{env_prefix.strip().upper()}_GIT_{suffix}")
@@ -76,7 +76,7 @@ def _lookup_git_env(suffix: str, env_prefix: str | None = None) -> str | None:
 
 
 def _git_info_from_env(env_prefix: str | None = None) -> tuple[str | None, bool | None]:
-    """Read commit hash and dirty flag from git environment variables."""
+    """Reads commit hash and dirty flag from git environment variables."""
     commit = _lookup_git_env("COMMIT", env_prefix=env_prefix)
     raw_dirty = _lookup_git_env("DIRTY", env_prefix=env_prefix)
     dirty: bool | None = None
@@ -94,7 +94,7 @@ def git_info(
     *,
     env_prefix: str | None = None,
 ) -> tuple[str | None, bool | None]:
-    """Return (commit_hash, is_dirty) from git, or fall back to env overrides."""
+    """Returns (commit_hash, is_dirty) from git, or fall back to env overrides."""
     cwd = str(Path(repo_root).resolve()) if repo_root is not None else None
     commit: str | None = None
     dirty: bool | None = None
@@ -130,7 +130,7 @@ def git_info(
 
 
 def total_ram_gb() -> float | None:
-    """Return total host RAM in gigabytes using standard library interfaces."""
+    """Returns total host RAM in gigabytes using standard library interfaces."""
     try:
         if hasattr(os, "sysconf"):
             pages = os.sysconf("SC_PHYS_PAGES")
@@ -168,7 +168,7 @@ def total_ram_gb() -> float | None:
 
 
 def _torch_hardware_tags(device: str | None = None) -> dict[str, str]:
-    """Collect PyTorch, GPU, CUDA, and cuDNN tags without mutating RNG state."""
+    """Collects PyTorch, GPU, CUDA, and cuDNN tags without mutating RNG state."""
     tags: dict[str, str] = {}
     try:
         import torch
@@ -216,9 +216,9 @@ def collect_environment_tags(
     seed: int | None = None,
     device: str | None = None,
 ) -> dict[str, str]:
-    """Collect reproducible environment, hardware, git, and hash tags safely.
+    """Collects reproducible environment, hardware, git, and hash tags safely.
 
-    Never raises; catches failures per field and returns partial tags.
+    Never raises. Catches failures per field and returns partial tags.
     """
     tags: dict[str, str] = {}
     root: Path | None = None

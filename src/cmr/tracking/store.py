@@ -1,4 +1,4 @@
-"""Tracking store URI resolution, health checks, status, and offline UI."""
+"""Resolves the tracking store URI, checks health and status, and starts the offline UI."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -19,7 +19,7 @@ DEFAULT_LOCAL_ARTIFACTS_REL = Path("outputs") / "mlflow" / "artifacts"
 
 @dataclass(frozen=True)
 class TrackingTarget:
-    """Resolved MLflow tracking backend target."""
+    """Holds the resolved MLflow tracking backend target."""
 
     uri: str
     artifact_location: str | None
@@ -31,13 +31,13 @@ class TrackingTarget:
 
 
 def sqlite_uri_for_path(db_path: Path | str) -> str:
-    """Return a SQLAlchemy SQLite URI for an absolute path."""
+    """Returns a SQLAlchemy SQLite URI for an absolute path."""
     resolved = Path(db_path).resolve()
     return f"sqlite:///{resolved.as_posix()}"
 
 
 def resolve_local_root(local_root: Path | str | None = None) -> Path:
-    """Resolve local tracking root: explicit local_root > TRACKING_LOCAL_ROOT > cwd."""
+    """Resolves local tracking root: explicit local_root > TRACKING_LOCAL_ROOT > cwd."""
     if local_root is not None:
         return Path(local_root).resolve()
     env_root = os.environ.get("TRACKING_LOCAL_ROOT", "").strip()
@@ -47,13 +47,13 @@ def resolve_local_root(local_root: Path | str | None = None) -> Path:
 
 
 def local_store_paths(local_root: Path | str | None = None) -> tuple[Path, Path]:
-    """Return local SQLite DB path and artifacts directory under resolved local root."""
+    """Returns local SQLite DB path and artifacts directory under resolved local root."""
     base = resolve_local_root(local_root)
     return base / DEFAULT_LOCAL_DB_REL, base / DEFAULT_LOCAL_ARTIFACTS_REL
 
 
 def ensure_local_store_dirs(local_root: Path | str | None = None) -> tuple[Path, Path]:
-    """Create parent folders for the local SQLite store and artifacts directory."""
+    """Creates parent folders for the local SQLite store and artifacts directory."""
     db_path, artifacts_dir = local_store_paths(local_root)
     db_path.parent.mkdir(parents=True, exist_ok=True)
     artifacts_dir.mkdir(parents=True, exist_ok=True)
@@ -61,7 +61,7 @@ def ensure_local_store_dirs(local_root: Path | str | None = None) -> tuple[Path,
 
 
 def is_http_uri(uri: str | None) -> bool:
-    """Return True if uri uses http or https."""
+    """Returns True if uri uses http or https."""
     if not uri:
         return False
     scheme = urlparse(uri).scheme.lower()
@@ -75,7 +75,7 @@ def read_configured_uri(
     local_root: Path | str | None = None,
     use_environ: bool = True,
 ) -> str | None:
-    """Resolve MLFLOW_TRACKING_URI from explicit arg, environment, or .env file."""
+    """Resolves MLFLOW_TRACKING_URI from explicit arg, environment, or .env file."""
     if env_uri is not None:
         cleaned = env_uri.strip()
         return cleaned or None
@@ -94,7 +94,7 @@ def read_configured_uri(
 
 
 def check_server_health(uri: str, timeout_s: float = 2.0) -> tuple[bool, str]:
-    """Check whether an HTTP MLflow tracking server responds within timeout_s."""
+    """Checks whether an HTTP MLflow tracking server responds within timeout_s."""
     if not is_http_uri(uri):
         return True, "non_http_uri"
     base = uri.rstrip("/")
@@ -126,7 +126,7 @@ def resolve_tracking_uri(
     env_file: Path | str | None = None,
     use_environ: bool = True,
 ) -> TrackingTarget:
-    """Resolve tracking URI with automatic offline SQLite fallback."""
+    """Resolves tracking URI with automatic offline SQLite fallback."""
     db_path, artifacts_dir = local_store_paths(local_root)
     configured = read_configured_uri(
         env_uri=env_uri,
@@ -190,7 +190,7 @@ def count_local_runs(
     *,
     tag_prefix: str = "exp",
 ) -> dict[str, int]:
-    """Count total, offline, and unsynced runs in a local SQLite MLflow store."""
+    """Counts total, offline, and unsynced runs in a local SQLite MLflow store."""
     if not db_path.is_file():
         return {"total_runs": 0, "offline_runs": 0, "unsynced_runs": 0}
     try:
@@ -234,7 +234,7 @@ def tracking_status(
     tag_prefix: str = "exp",
     timeout_s: float = 2.0,
 ) -> dict[str, Any]:
-    """Inspect configured tracking server health and local offline store counts."""
+    """Inspects configured tracking server health and local offline store counts."""
     target = resolve_tracking_uri(
         env_uri=env_uri,
         local_root=local_root,
@@ -260,7 +260,7 @@ def build_offline_ui_command(
     host: str = "127.0.0.1",
     port: int = 5001,
 ) -> list[str]:
-    """Build the command list to start MLflow UI on the local SQLite store."""
+    """Builds the command list to start MLflow UI on the local SQLite store."""
     db_path, artifacts_dir = ensure_local_store_dirs(local_root)
     return [
         sys.executable,
@@ -284,7 +284,7 @@ def launch_offline_ui(
     host: str = "127.0.0.1",
     port: int = 5001,
 ) -> int:
-    """Start MLflow UI against the local offline SQLite store."""
+    """Starts MLflow UI against the local offline SQLite store."""
     cmd = build_offline_ui_command(local_root, host=host, port=port)
     proc = subprocess.run(cmd, check=False)
     return int(proc.returncode)

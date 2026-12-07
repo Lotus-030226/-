@@ -9,7 +9,7 @@ arm: D                             # an arm of configs/rag_arms.yaml with rag: t
 arms_config: configs/rag_arms.yaml
 input_level: with_classifier       # with_classifier | measurements_only
 index_dir: data/rag/index
-retrieval: hybrid                  # hybrid (multi-query dense + BM25, RRF) | dense (old single dense query)
+retrieval: hybrid                  # hybrid (multi-query dense + BM25, RRF) | dense (one single dense query)
 top_k: 4
 min_retrieval_score: 0.60          # dense mode only; drop weaker passages; with none left the LLM runs without guideline passages
 embedding_model: BAAI/bge-m3

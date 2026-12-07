@@ -1,4 +1,4 @@
-"""Tests for the generic cmr.tracking layer (Addendum H: domain-agnostic reuse)."""
+"""Tests the generic cmr.tracking layer for domain-agnostic reuse."""
 from __future__ import annotations
 
 import ast
@@ -45,7 +45,7 @@ FORBIDDEN_TERMS = (
 
 
 def test_generic_layer_has_no_cardiac_imports_or_terms() -> None:
-    """Verify src/cmr/tracking/ has zero domain imports or cardiac terms."""
+    """Verifies src/cmr/tracking/ has zero domain imports or cardiac terms."""
     py_files = sorted(TRACKING_PKG_DIR.glob("*.py"))
     assert py_files, f"No Python files found in {TRACKING_PKG_DIR}"
 
@@ -72,7 +72,7 @@ def test_generic_layer_has_no_cardiac_imports_or_terms() -> None:
 
 
 def test_generic_tune_compare_export_with_fake_regression_rmse(tmp_path: Path) -> None:
-    """Run tune, compare, and export using a fake regression metric (val/rmse, minimize)."""
+    """Runs tune, compare, and export using a fake regression metric (val/rmse, minimize)."""
     search_space = {
         "alpha": {"target": "model.alpha", "type": "float", "low": 0.01, "high": 2.0, "log": True},
         "degree": {"target": "model.degree", "type": "categorical", "choices": [1, 2]},
@@ -83,7 +83,7 @@ def test_generic_tune_compare_export_with_fake_regression_rmse(tmp_path: Path) -
     def fake_regression_objective(trial_num, params, reporter, tracker):
         alpha = float(params["alpha"])
         degree = int(params["degree"])
-        # Synthetic parabola minimized near alpha=0.5, degree=2.
+        # Uses a synthetic parabola with a minimum near alpha=0.5, degree=2.
         base_rmse = abs(alpha - 0.5) + (0.0 if degree == 2 else 0.3)
         for step in (1, 2):
             val_rmse = base_rmse + 0.1 / step
@@ -115,7 +115,7 @@ def test_generic_tune_compare_export_with_fake_regression_rmse(tmp_path: Path) -
     assert study_res["best_value"] is not None
     assert best_yaml.is_file()
 
-    # Compare two synthetic per-sample regression error tables (lower RMSE is better).
+    # Compares two synthetic per-sample regression error tables (lower RMSE is better).
     rows_a = [{"sample_id": f"s{i}", "rmse": 1.2 + 0.05 * i} for i in range(12)]
     rows_b = [{"sample_id": f"s{i}", "rmse": 0.9 + 0.05 * i} for i in range(12)]
     paired = compare_score_tables(
@@ -145,7 +145,7 @@ def test_generic_tune_compare_export_with_fake_regression_rmse(tmp_path: Path) -
     )
     assert "baseline" in md and "tuned" in md
 
-    # Export generic tables and plots including Optuna history and importance.
+    # Exports generic tables and plots including Optuna history and importance.
     study_obj = optuna.load_study(
         study_name="fake_regression",
         storage=sqlite_uri_for_path(storage_db),
@@ -182,12 +182,12 @@ def test_generic_tune_compare_export_with_fake_regression_rmse(tmp_path: Path) -
 
 
 def test_pruning_path_triggers_trial_pruned(tmp_path: Path) -> None:
-    """Verify MedianPruner prunes a clearly worse trial via TrialReporter."""
+    """Verifies MedianPruner prunes a clearly worse trial via TrialReporter."""
     storage_db = tmp_path / "prune.db"
     search_space = {"x": {"type": "categorical", "choices": [0, 1]}}
 
     def objective(trial_num, params, reporter, tracker):
-        # Trial 0 achieves low RMSE; subsequent trials report much worse intermediate RMSE.
+        # Gives trial 0 a low RMSE. Later trials report a much worse intermediate RMSE.
         score = 0.1 if trial_num == 0 else 10.0
         for step in (1, 2, 3):
             reporter.report(score, step=step)
@@ -211,7 +211,7 @@ def test_pruning_path_triggers_trial_pruned(tmp_path: Path) -> None:
 
 
 def test_seed_group_aggregation_preserves_missing_values(tmp_path: Path) -> None:
-    """Verify aggregate_seed_metrics and run_seed_group compute mean ± SD without zero-filling."""
+    """Verifies aggregate_seed_metrics and run_seed_group compute mean ± SD without zero-filling."""
     agg = aggregate_seed_metrics(
         [
             {"score": 0.80, "missing_metric": None},

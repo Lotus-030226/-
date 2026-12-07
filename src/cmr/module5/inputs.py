@@ -1,8 +1,10 @@
-"""Read and clean a module5_input before any text of it reaches a prompt or an embedder.
+"""Reads and cleans a module5_input before any text of it reaches a prompt or an embedder.
 
-Every string that goes into a prompt passes `clean_text`: the cmr.deid text rules (names after labels,
-ID numbers, phone numbers, e-mail, URLs, addresses, dates) replace a hit by a neutral token. A second scan
-must find nothing, or the input is refused (DeidFailure). The input has no exam date and none is added.
+Every string that goes into a prompt passes `clean_text`.
+The cmr.deid text rules replace a hit with a neutral token.
+The rules cover names after labels, ID numbers, phone numbers, e-mail, URLs, addresses, and dates.
+A second scan must find nothing, or the module refuses the input (DeidFailure).
+The input has no exam date. The module adds none.
 """
 from __future__ import annotations
 
@@ -18,7 +20,7 @@ from cmr.deid.text import check_string, deid_string
 from cmr.deid.tokens import TokenStore
 
 SCHEMA_VERSION = "1"
-NEUTRAL_TOKEN = "［已遮蔽］"  # full-width brackets: never read as a [n] citation marker
+NEUTRAL_TOKEN = "［已遮蔽］"  # full-width brackets never read as a [n] citation marker
 MAX_FREE_TEXT = 300  # the web page limits indication and history to 300 characters
 MAX_QUERY = 600  # the retrieval query holds the indication plus a fixed template
 MAX_CONCLUSION = 1500
@@ -27,7 +29,7 @@ STATUSES = ("normal", "high", "low", "na")
 
 _MARKER_LEAK_RE = re.compile(r"RETRIEVED\s+GUIDELINE\s+PASSAGES\s*:?", re.IGNORECASE)
 _CONTROL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
-# Date forms that the deid rules may miss. The spec pattern comes first.
+# Lists date forms that the deid rules may miss. The spec pattern comes first.
 _EXTRA_DATE_RES = (
     re.compile(r"\d{4}[-/]\d{1,2}[-/]\d{1,2}"),
     re.compile(r"\d{2,4}\s*年\s*\d{1,2}\s*月\s*\d{1,2}\s*[日號]"),
@@ -38,7 +40,7 @@ _EXTRA_DATE_RES = (
     re.compile(r"(?<!\d)\d{1,4}\s*年\s*\d{1,2}\s*月(?:\s*\d{1,2}\s*[日號])?"),
     re.compile(r"(?<!\d)\d{1,2}\s*月\s*\d{1,2}\s*[日號]"),
 )
-# A name before a title has no label, so the deid label rules cannot find it.
+# Matches a name before a title. It has no label, so the deid label rules miss it.
 _TITLE_RE = re.compile(r"[一-鿿]{1,3}(?:先生|小姐|女士|醫師|主任|教授|護理師|技師)")
 _TITLE_SKIP = frozenset(
     {"男", "女", "該", "本", "此", "這", "那", "老", "病人", "病患", "患者", "家屬", "主治", "住院", "值班", "門診",
@@ -47,13 +49,13 @@ _TITLE_SKIP = frozenset(
 )
 _TITLE_SKIP_SUFFIX = ("科", "部", "院", "室")
 _EN_TITLE_RE = re.compile(r"(?<![A-Za-z])(?:Dr|Prof|Mr|Mrs|Ms|Miss)\.?\s+[A-Z][A-Za-z'-]+(?:\s+[A-Z][A-Za-z'-]+)?")
-# Taiwan address: (county or city)(district)(road or street)(section)(lane)(alley)(number)(floor).
+# Matches a Taiwan address: (county or city)(district)(road or street)(section)(lane)(alley)(number)(floor).
 _ADDRESS_RE = re.compile(
     r"(?:[一-鿿]{2,3}[縣市])?(?:[一-鿿]{1,4}[區鄉鎮市])?[一-鿿0-9]{1,8}(?:路|街|大道)"
     r"(?:[一二三四五六七八九十0-9]+段)?(?:[0-9]+巷)?(?:[0-9]+弄)?[0-9]+號(?:之[0-9]+)?(?:[0-9]+樓)?(?:之[0-9]+)?"
 )
-# Full-width ASCII letters, digits and @ + _ map to ASCII. The cmr.deid rules fold . - / themselves. Full-width CJK punctuation stays as it is,
-# because a full NFKC would rewrite "，" and "：" in the system conclusion that the checker reads.
+# Full-width ASCII letters, digits and @ + _ map to ASCII. The cmr.deid rules fold . - / themselves.
+# Full-width CJK punctuation stays. A full NFKC would rewrite "，" and "：" in the system conclusion that the checker reads.
 _FOLD = {c: c - 0xFEE0 for c in range(0xFF21, 0xFF3B)}
 _FOLD.update({c: c - 0xFEE0 for c in range(0xFF41, 0xFF5B)})
 _FOLD.update({c: c - 0xFEE0 for c in range(0xFF10, 0xFF1A)})
@@ -61,16 +63,16 @@ _FOLD.update({0xFF20: 0x40, 0xFF0B: 0x2B, 0xFF3F: 0x5F})
 
 
 def fold_width(text: str) -> str:
-    """Return text with full-width ASCII letters, digits and @ + _ as ASCII (same length)."""
+    """Returns text with full-width ASCII letters, digits and @ + _ as ASCII (same length)."""
     return text.translate(_FOLD)
 
 
 class DeidFailure(ValueError):
-    """The free text still holds personal data after the replacement, or the input is not usable."""
+    """Signals that the free text still holds personal data after the replacement, or that the input is not usable."""
 
 
 def _store() -> TokenStore:
-    # dry_run: nothing is written to disk. The directory does not need to exist.
+    # dry_run writes nothing to disk. The directory does not need to exist.
     return TokenStore(Path(tempfile.gettempdir()) / "cmr_module5_deid_dry_run", dry_run=True)
 
 
@@ -92,10 +94,11 @@ def clean_text(
     max_len: int = MAX_FREE_TEXT,
     keep_newlines: bool = False,
 ) -> tuple[str, int]:
-    """Return (clean text, number of replacements). Raise DeidFailure when a hit stays.
+    """Returns (clean text, number of replacements). Raises DeidFailure when a hit stays.
 
-    The text is cut at max_len after the replacement. Control characters and a hidden passages marker
-    are removed. The reason of a failure never contains the text itself.
+    The code cuts the text at max_len after the replacement.
+    It removes control characters and a hidden passages marker.
+    The reason of a failure never contains the text itself.
     """
     if type(text) is not str:
         raise DeidFailure(f"{field}: not a plain string")
@@ -114,7 +117,7 @@ def clean_text(
         current, n = pattern.subn(NEUTRAL_TOKEN, current)
         replaced += n
 
-    # The check runs while the deid tokens are still in the text: a label followed by a token is clean.
+    # The check runs while the deid tokens are still in the text. A label followed by a token is clean.
     remaining = check_string(current) or check_string(unicodedata.normalize("NFKC", current))
     if remaining:
         kinds = ",".join(sorted(remaining))
@@ -165,10 +168,10 @@ def _metric(item: Any, where: str) -> dict[str, Any]:
 
 
 def prepare_input(module5_input: Mapping[str, Any]) -> tuple[dict[str, Any], int]:
-    """Validate an assessable module5_input and return (clean copy, number of replacements).
+    """Validates an assessable module5_input. Returns (clean copy, number of replacements).
 
-    Only the fields the prompt and the check use are kept. Missing optional fields become empty.
-    Raise DeidFailure with a short reason for a bad shape or for personal data that stays.
+    The copy keeps only the fields that the prompt and the check use. Missing optional fields become empty.
+    Raises DeidFailure with a short reason for a bad shape or for personal data that stays.
     """
     replaced = 0
 
@@ -209,7 +212,7 @@ def prepare_input(module5_input: Mapping[str, Any]) -> tuple[dict[str, Any], int
     for name in ("indication", "history"):
         value = patient_raw.get(name)
         if isinstance(value, str) and len(value.strip()) > MAX_FREE_TEXT:
-            # A longer text is refused, not cut: a cut text can change the meaning.
+            # The code refuses a longer text and does not cut it. A cut text can change the meaning.
             raise DeidFailure(f"patient.{name} 超過 {MAX_FREE_TEXT} 字（網頁上限 {MAX_FREE_TEXT} 字），請縮短後重送")
         patient[name] = text(value, f"patient.{name}") if isinstance(value, str) and value.strip() else None
 
@@ -263,7 +266,7 @@ def prepare_input(module5_input: Mapping[str, Any]) -> tuple[dict[str, Any], int
         ),
         "candidate_ranking": [c for c in candidate_raw.get("candidate_ranking") or [] if isinstance(c, str)][:5],
         "candidate_ranking_zh": _str_list(candidate_raw.get("candidate_ranking_zh"), "candidate_ranking_zh"),
-        # Only used to pick a pair query (score gap). Never reaches a prompt or a query as a value.
+        # Picks a pair query (score gap). The value never reaches a prompt or a query.
         "research_scores": {
             k: float(v)
             for k, v in (candidate_raw.get("research_scores") or {}).items()

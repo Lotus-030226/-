@@ -21,7 +21,7 @@ make_study = dicom_fixture._make_study
 
 
 class StubPredictor:
-    """Return a clean heart: RV disc, LV ring, LV cavity whose radius follows the phase."""
+    """Returns a clean heart: RV disc, LV ring, LV cavity whose radius follows the phase."""
 
     def __init__(self, empty: bool = False) -> None:
         self.empty = empty

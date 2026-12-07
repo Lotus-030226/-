@@ -1,12 +1,14 @@
 #!/usr/bin/env python
-"""Run cmr.module5.generate on the synthetic variants and print a table plus the pass rate.
+"""Runs cmr.module5.generate on the synthetic variants and prints a table plus the pass rate.
 
 This script calls the real local oMLX model of the arm. Start oMLX first. Nothing is written to disk.
 
     uv run --extra rag python scripts/run_module5_variants.py --arm D --index-dir data/rag/index [--retrieval hybrid|dense] [--only NAME ...]
 
-A variant is "ok" when it ends as expected: status done for a valid input, status done or failed (never a
-sent phone number or name) for the masked input, status failed for the input that must fail.
+A variant is "ok" when it ends as expected:
+- A valid input ends with status done.
+- A masked input ends with status done or failed. The prompt never holds a sent phone number or name.
+- An input that must fail ends with status failed.
 """
 from __future__ import annotations
 

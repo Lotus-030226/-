@@ -1,7 +1,13 @@
-"""generate(): the function of the module 5 adapter (team spec 2026-12-03, section 2).
+"""Generates the module 5 draft (team spec 2026-12-03, section 2).
 
-Flow: validate and de-identify the input, retrieve four guideline passages, build the sealed prompt, call the
-local oMLX model, check the text, retry once, return the dict of spec section 4.
+Flow:
+- Validate and de-identify the input.
+- Retrieve four guideline passages.
+- Build the sealed prompt.
+- Call the local oMLX model.
+- Check the text. Retry once on a failed check.
+- Return the dict of spec section 4.
+
 The function never raises. It never returns a text that failed the check.
 """
 from __future__ import annotations
@@ -22,11 +28,11 @@ from cmr.paths import PROJECT_ROOT
 logger = logging.getLogger("cmr.module5")
 
 TOP_K = 4
-MAX_ATTEMPTS = 2  # the first call and one retry
-DEADLINE_S = 80.0  # default budget (CLI) for retrieval and all calls; the web app passes its own deadline_s
-MIN_DEADLINE_S, MAX_DEADLINE_S = 20.0, 1800.0  # a deadline_s outside this range is refused
-MIN_CALL_S = 10.0  # a call with less time left than this is not started
-RETRY_FACTOR = 1.3  # the retry needs about this many times the time of the first call
+MAX_ATTEMPTS = 2  # first call plus one retry
+DEADLINE_S = 80.0  # default CLI budget for retrieval and all calls; the web app passes its own deadline_s
+MIN_DEADLINE_S, MAX_DEADLINE_S = 20.0, 1800.0  # the module refuses a deadline_s outside this range
+MIN_CALL_S = 10.0  # the module starts no call with less time left than this
+RETRY_FACTOR = 1.3  # the retry needs about this many times the first call time
 MAX_OUTPUT_TOKENS = 2048  # default cap of one reply; the web app may pass max_tokens up to MAX_TOKENS_LIMIT
 MIN_TOKENS_LIMIT, MAX_TOKENS_LIMIT = 512, 8192
 DEFAULT_ARM = "D"
@@ -71,16 +77,17 @@ def _default_client_factory(arm_cfg: dict[str, Any], providers: dict[str, Any], 
 
 
 CLOUD_ARMS = {("gemini", "gemini_api"), ("openai", "custom_api"), ("anthropic", "custom_api")}
-# Local arms: a loopback server in OpenAI format (omlx, openai) or Anthropic (Claude) format (anthropic).
+# Local arms use a loopback server in OpenAI format (omlx, openai) or Anthropic (Claude) format (anthropic).
 LOCAL_PROVIDERS = frozenset({"omlx", "openai", "anthropic"})
 
 
 def _check_arm(arm: str, cfg: Mapping[str, Any], allow_cloud: bool = False) -> tuple[dict[str, Any] | None, str | None]:
-    """Return (arm config, None) for a usable arm with RAG, else (None, reason).
+    """Returns (arm config, None) for a usable arm with RAG, else (None, reason).
 
-    Default: a local arm only (place local_omlx; OpenAI or Claude format on a loopback server). allow_cloud=True also
-    accepts a Gemini API arm or a custom cloud endpoint arm. Only the web adapter sets it, after its free-text scan
-    and the user's consent (user decision 2026-12-06). The CLI never sets it.
+    Default: a local arm only (place local_omlx; OpenAI or Claude format on a loopback server).
+    allow_cloud=True also accepts a Gemini API arm or a custom cloud endpoint arm.
+    Only the web adapter sets it, after its free-text scan and the user's consent (user decision 2026-12-06).
+    The CLI never sets it.
     """
     arms = cfg.get("arms") or {}
     arm_cfg = arms.get(arm)
@@ -121,7 +128,7 @@ def _open_index(index_dir: Path, defaults: Mapping[str, Any]) -> Any:
 
 
 def _scan(candidates: list[Any]) -> tuple[list[Any], int]:
-    """Drop a passage that fails the prompt scan, like in the experiment. Return (kept, number dropped)."""
+    """Drops a passage that fails the prompt scan. Returns (kept, number dropped)."""
     from cmr.rag.clients import get_registered_salts, get_registered_secrets
     from cmr.rag.prompt import scan_passage_text
 
@@ -137,14 +144,15 @@ def _scan(candidates: list[Any]) -> tuple[list[Any], int]:
 
 
 def _retrieve(index: Any, query: str) -> tuple[list[Any], int]:
-    """Dense mode: the old single dense query with the team's retrieval_query. Return (passages, number dropped)."""
+    """Retrieves in dense mode with the retrieval_query of the team. Returns (passages, number dropped)."""
     return _scan(list(index.query(query, top_k=TOP_K)))
 
 
 def _retrieve_hybrid(index: Any, clean: Mapping[str, Any]) -> tuple[list[Any], int, dict[str, Any]]:
-    """Hybrid mode: fuse the team's query (dense only) with English category queries (dense and BM25) by RRF.
+    """Retrieves in hybrid mode and fuses the queries by RRF.
 
-    The English queries come from the structured fields only (cmr.module5.queries). Return (passages, dropped, trace).
+    The fused queries are the team query (dense only) and English category queries (dense and BM25).
+    The English queries come from the structured fields only (cmr.module5.queries). Returns (passages, dropped, trace).
     """
     from cmr.module5.queries import build_queries
     from cmr.rag.retrieve import RetrievalConfig, retrieve_multi
@@ -179,17 +187,17 @@ def generate(
     deadline_s: float | None = None,
     max_tokens: int | None = None,
 ) -> dict:
-    """Write the conclusion and advice draft for one module5_input.
+    """Writes the conclusion and advice draft for one module5_input.
 
-    Returns a dict with the keys status ("done", "skipped" or "failed"), note, text, citations, model
-    (spec section 4), plus prompt (the full text sent to the model) and checks (the conformance results).
+    Returns a dict with the keys status ("done", "skipped" or "failed"), note, text, citations, model (spec section 4).
+    The dict also holds prompt (the full text sent to the model) and checks (the conformance results).
     It does not raise.
 
     debug=True adds the key last_text: the last text the model wrote, also when it failed the checks.
-    That text is NOT checked and may hold a diagnosis or a wrong number. It is for developers who read
-    what the model wrote. Never pass debug=True from the web page and never show last_text to a user.
-    The web adapter must call generate with fixed arguments and must never forward a request parameter
-    (debug, arm, index_dir, config_path, retrieval) to it.
+    That text is NOT checked. It may hold a diagnosis or a wrong number.
+    Developers use it to read what the model wrote. Never pass debug=True from the web page. Never show last_text to a user.
+    The web adapter must call generate with fixed arguments.
+    It must never forward a request parameter (debug, arm, index_dir, config_path, retrieval).
     With debug=False (the default) the key is never in the result.
     allow_cloud=True accepts a Gemini API arm (web adapter only; the default stays local only).
     deadline_s is the time budget for retrieval and all calls (default DEADLINE_S, the CLI value).
@@ -209,7 +217,7 @@ def generate(
             deadline_s=deadline_s,
             max_tokens=max_tokens,
         )
-    except Exception as exc:  # never raise into the web page
+    except Exception as exc:  # The function never raises into the web page.
         logger.error("module5 generate failed: %s", type(exc).__name__)
         result = _failed(f"未預期的錯誤：{type(exc).__name__}")
     if debug:
@@ -243,7 +251,7 @@ def _generate(
                                    or not MIN_TOKENS_LIMIT <= max_tokens <= MAX_TOKENS_LIMIT):
         return _failed(f"max_tokens 必須是 {MIN_TOKENS_LIMIT} 到 {MAX_TOKENS_LIMIT} 的整數")
 
-    # 1. Input handling.
+    # 1. Handles the input.
     assessable = module5_input.get("assessable")
     if assessable is False:
         reasons = module5_input.get("not_assessable_reasons")
@@ -256,7 +264,7 @@ def _generate(
     except DeidFailure as exc:
         return _failed(f"輸入無法使用：{exc}")
 
-    # 2. Arm: local oMLX only, unless the web adapter allows a cloud arm.
+    # 2. Picks the arm. It is local oMLX only, unless the web adapter allows a cloud arm.
     from cmr.rag.run import load_arms_config
 
     try:
@@ -269,7 +277,7 @@ def _generate(
     defaults = dict(cfg.get("defaults") or {})
     providers = dict(cfg.get("providers") or {})
 
-    # 3. Retrieval.
+    # 3. Retrieves the passages.
     if retrieval not in ("hybrid", "dense"):
         return _failed(f"retrieval 必須是 hybrid 或 dense，收到 {retrieval!r}")
     root = Path(index_dir) if index_dir is not None else DEFAULT_INDEX_DIR
@@ -290,7 +298,7 @@ def _generate(
     ]
     passage_texts = [p.text for p in passages]
 
-    # 4. Generation settings. The client is built per attempt, so each call gets the time that is left.
+    # 4. Sets the generation. The code builds a client per attempt, so each call gets the time that is left.
     factory = client_factory or _default_client_factory
     model_id = str(arm_cfg["model"])
     temperature = float(arm_cfg.get("temperature", defaults.get("temperature", 0.0)))
@@ -330,7 +338,7 @@ def _generate(
         except ValueError as exc:
             return _failed(f"提示詞未通過去識別化檢查：{_short_error(exc)}")
         prompt_text = f"[system]\n{prompt.system_prompt}\n\n[user]\n{prompt.user_prompt}"
-        # Local calls do not retry inside the client (a retry would eat the deadline). Thinking stays off.
+        # Local calls do not retry inside the client, because a retry would use the deadline. Thinking stays off.
         run_cfg = dict(arm_cfg)
         run_cfg["timeout_s"] = max(1.0, min(float(run_cfg.get("timeout_s", defaults.get("timeout_s", remaining))), remaining))
         run_cfg["max_retries"] = 0
@@ -354,7 +362,7 @@ def _generate(
             if callable(close):
                 try:
                     close()
-                except Exception:  # closing must not hide the result
+                except Exception:  # Closing must not hide the result.
                     pass
         text = _clean_reply(getattr(response, "text", ""))
         trace["last_text"] = text

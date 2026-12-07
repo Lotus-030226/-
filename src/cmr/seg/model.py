@@ -75,7 +75,7 @@ class UNet(nn.Module):
 
 
 def build_model(config: dict[str, Any], device: torch.device | str = "cpu") -> UNet:
-    """Build a 2D U-Net from a flat or nested model config dict."""
+    """Builds a 2D U-Net from a flat or nested model config dict."""
     model_cfg = config.get("model", config)
     return UNet(
         n_channels=int(model_cfg.get("in_channels", 1)),
@@ -85,7 +85,7 @@ def build_model(config: dict[str, Any], device: torch.device | str = "cpu") -> U
 
 
 def unwrap_model(model: nn.Module) -> nn.Module:
-    """Return the underlying module if wrapped by torch.compile."""
+    """Returns the underlying module if wrapped by torch.compile."""
     return getattr(model, "_orig_mod", model)
 
 
@@ -99,7 +99,7 @@ def load_checkpoint(
     path: Path | str,
     device: torch.device | str = "cpu",
 ) -> tuple[UNet, dict[str, Any]]:
-    """Load a U-Net checkpoint without changing state_dict keys."""
+    """Loads a U-Net checkpoint without changing state_dict keys."""
     bundle = torch.load(Path(path), map_location=device, weights_only=True)
     if not isinstance(bundle, dict) or "model_state_dict" not in bundle:
         raise ValueError(f"Invalid checkpoint bundle: {path}")

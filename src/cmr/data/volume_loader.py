@@ -1,4 +1,4 @@
-"""One entry point for cine input: load_cine(path) reads DICOM files, folders, zip files, and NIfTI."""
+"""Provides one entry point for cine input: load_cine(path) reads DICOM files, folders, zip files, and NIfTI."""
 from __future__ import annotations
 
 import os
@@ -23,10 +23,10 @@ def is_nifti_path(path: Path | str) -> bool:
 
 
 def _case_token_store() -> TokenStore:
-    """Return the HMAC token store of the de-identification tools (one scheme, one private salt).
+    """Returns the HMAC token store of the de-identification tools (one scheme, one private salt).
 
-    The private folder is data/intake/_private, or the folder in CMR_CASE_ID_PRIVATE_DIR. An existing salt
-    file that is empty or too short is an error: an empty salt would make the ids guessable.
+    The private folder is data/intake/_private, or the folder in CMR_CASE_ID_PRIVATE_DIR.
+    An existing salt file that is empty or too short is an error. An empty salt makes the ids guessable.
     """
     env = os.environ.get("CMR_CASE_ID_PRIVATE_DIR", "").strip()
     private_dir = Path(env) if env else None
@@ -41,9 +41,9 @@ def _case_token_store() -> TokenStore:
 
 
 def default_case_id(path: Path | str, *, dicom: bool = False) -> str:
-    """Return the case id for the outputs.
+    """Returns the case id for the outputs.
 
-    DICOM input: always a salted hash of the resolved path. A folder or file name may hold a person name.
+    DICOM input: always a salted hash of the resolved path. A folder or file name can hold a person name.
     NIfTI input: the file name if it is a short safe name, else the same hash.
     """
     p = Path(path).resolve()
@@ -58,7 +58,7 @@ def default_case_id(path: Path | str, *, dicom: bool = False) -> str:
 
 
 def load_nifti_cine(path: Path | str, case_id: str | None = None) -> CineVolume:
-    """Load a 3D or 4D NIfTI file as (i, j, k, t). No header-based reorientation is done."""
+    """Loads a 3D or 4D NIfTI file as (i, j, k, t). It does not reorient with the header."""
     p = Path(path)
     img = nib.load(str(p))
     raw = np.asarray(img.dataobj)
@@ -85,7 +85,7 @@ def load_nifti_cine(path: Path | str, case_id: str | None = None) -> CineVolume:
 
 
 def _description_hint(series: dicom_io.SeriesInfo) -> bool:
-    """Weak hint only: the text names a short-axis cine. Never used alone."""
+    """Checks a weak hint only: the text names a short-axis cine. The code never uses it alone."""
     text = f"{series.description} {series.protocol}".upper()
     banned = ("PERF", "LGE", "T1", "T2", "MAP", "LAX", "LONG", "FLOW")
     return ("SAX" in text or "SHORT" in text) and not any(b in text for b in banned)
@@ -98,14 +98,14 @@ def load_cine(
     predictor: UNetPredictor | None = None,
     case_id: str | None = None,
 ) -> CineVolume:
-    """Load a cine volume from a NIfTI file, a DICOM file, a DICOM folder, or a zip of DICOM.
+    """Loads a cine volume from a NIfTI file, a DICOM file, a DICOM folder, or a zip of DICOM.
 
     DICOM series choice, in this order:
-    (a) the stack normal must fit a short-axis stack (axis prior from the header),
-    (b) it must be roughly perpendicular to the other cine stacks of the study,
-    (c) the model check on all slices (LV roundness) when a predictor is given,
-    (d) the series description only as a weak tie-break,
-    (e) if two or more candidates remain, raise an error that asks for --series.
+    (a) The stack normal must fit a short-axis stack (axis prior from the header).
+    (b) The normal must be roughly perpendicular to the other cine stacks of the study.
+    (c) The model check on all slices (LV roundness) runs when a predictor is given.
+    (d) The series description serves only as a weak tie-break.
+    (e) If two or more candidates remain, the function raises an error that asks for --series.
     """
     if is_nifti_path(path):
         if series is not None:

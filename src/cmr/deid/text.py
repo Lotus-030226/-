@@ -1,4 +1,4 @@
-"""Text, table (CSV/TSV), and JSON de-identification and scanning."""
+"""Scrubs and scans text, table (CSV/TSV), and JSON files for personal data."""
 from __future__ import annotations
 
 import csv
@@ -32,7 +32,7 @@ from cmr.deid.tokens import TokenStore
 
 
 def load_name_dict(dict_path: Path | None) -> list[str]:
-    """Read one name per line from dict_path, sorted longest first."""
+    """Reads one name per line from dict_path, sorted longest first."""
     if dict_path is None:
         return []
     lines = Path(dict_path).read_text(encoding="utf-8-sig").splitlines()
@@ -41,7 +41,7 @@ def load_name_dict(dict_path: Path | None) -> list[str]:
 
 
 def compile_dict_pattern(names: Sequence[str]) -> re.Pattern[str] | None:
-    """Build one regex matching all dictionary names with word-safe ASCII bounds."""
+    """Builds one regex matching all dictionary names with word-safe ASCII bounds."""
     cleaned = sorted({n.strip() for n in names if n.strip()}, key=len, reverse=True)
     if not cleaned:
         return None
@@ -55,12 +55,12 @@ def compile_dict_pattern(names: Sequence[str]) -> re.Pattern[str] | None:
 
 
 def _canonical_dict_lookup(names: Sequence[str]) -> dict[str, str]:
-    """Map lowercase dictionary names to their canonical spelling."""
+    """Maps lowercase dictionary names to their canonical spelling."""
     return {name.strip().lower(): name.strip() for name in names if name.strip()}
 
 
 def _canonical_personal(value: str, kind: str, lookup: dict[str, str]) -> str:
-    """Normalize a personal field value so that free text and cells give one token."""
+    """Normalizes a personal field value so that free text and cells give one token."""
     if kind == "name":
         return lookup.get(value.lower(), value)
     if kind == "taiwan_id" and is_valid_taiwan_id(value):
@@ -80,7 +80,7 @@ def _merge_counts(target: dict[str, int], delta: dict[str, int]) -> None:
 
 
 def _extract_label_value(raw_val: str) -> tuple[str, int]:
-    """Return the trimmed field value and its character length inside raw_val."""
+    """Returns the trimmed field value and its character length inside raw_val."""
     split_match = NEXT_LABEL_SPLIT_RE.search(raw_val)
     end_idx = split_match.start() if split_match else len(raw_val)
     segment = raw_val[:end_idx]
@@ -100,7 +100,7 @@ _TECHNICAL_LABEL_WORDS = frozenset({
 
 
 def _name_span(value: str) -> tuple[int, int]:
-    """Return the span of the person name inside a label value.
+    """Returns the span of the person name inside a label value.
 
     The name ends at a sentence stop; in CJK text also at a space. Titles such as
     Dr., Mr., 先生, 小姐, and 醫師 are not part of the name.
@@ -128,25 +128,25 @@ def _name_span(value: str) -> tuple[int, int]:
 
 
 def _technical_label(text: str, label_start: int) -> bool:
-    """Return True for "series name:" or "file name:": a technical name, not a person."""
+    """Returns True for "series name:" or "file name:": a technical name, not a person."""
     before = text[max(0, label_start - 24):label_start]
     last = re.search(r"([A-Za-z]+)[\s_\-]*$", before)
     return bool(last and last.group(1).lower() in _TECHNICAL_LABEL_WORDS)
 
 
 def name_variants(value: str) -> set[str]:
-    """Return the name forms to replace in the batch: full value and the name part."""
+    """Returns the name forms to replace in the batch: full value and the name part."""
     start, end = _name_span(value)
     return {v.strip() for v in (value, value[start:end]) if v.strip()}
 
 
-# Full-width digits and signs map one character to one character, so the
-# spans of a match in the ASCII view are the spans in the original text.
+# Full-width digits and signs map one character to one character.
+# Thus a match span in the ASCII view is the same span in the original text.
 _FULLWIDTH_TO_ASCII = str.maketrans("０１２３４５６７８９＋－．（）／：", "0123456789+-.()/:")
 
 
 def _ascii_view(text: str) -> str:
-    """Return text with full-width digits and signs as ASCII (same length)."""
+    """Returns text with full-width digits and signs as ASCII (same length)."""
     return text.translate(_FULLWIDTH_TO_ASCII)
 
 
@@ -161,7 +161,7 @@ def _replace_pattern(
     validator: Any = None,
     normalizer: Any = None,
 ) -> str:
-    """Replace all non-token regex matches in text with deterministic tokens."""
+    """Replaces all non-token regex matches in text with deterministic tokens."""
     protected = protected_token_spans(text)
     view = _ascii_view(text)
     pieces: list[str] = []
@@ -191,7 +191,7 @@ def deid_string(
     dict_lookup: dict[str, str] | None = None,
     discovered_names: set[str] | None = None,
 ) -> tuple[str, dict[str, int]]:
-    """De-identify one string and return (clean_text, counts)."""
+    """De-identifies one string and return (clean_text, counts)."""
     counts: dict[str, int] = {}
     if not text:
         return text, counts
@@ -200,12 +200,12 @@ def deid_string(
     lookup = dict_lookup if dict_lookup is not None else _canonical_dict_lookup(name_dict)
     active_dict_re = dict_pattern if dict_pattern is not None else compile_dict_pattern(name_dict)
 
-    # 0. Replace URLs and e-mail addresses first. A name inside them must not
-    #    become a token before the full address is found.
+    # 0. Replaces URLs and e-mail addresses first. A name inside them must not
+    # become a token before the full address is found.
     current = _replace_pattern(current, URL_RE, "url", "url", tokens, counts)
     current = _replace_pattern(current, EMAIL_RE, "email", "email", tokens, counts)
 
-    # 1. Replace the full value after identifier labels (ID, MRN, 病歷號, 身分證).
+    # 1. Replaces the full value after identifier labels (ID, MRN, 病歷號, 身分證).
     protected = protected_token_spans(current)
 
     def _sub_id_label(match: re.Match[str]) -> str:
@@ -222,7 +222,7 @@ def deid_string(
 
     current = ID_LABEL_RE.sub(_sub_id_label, current)
 
-    # 2. Replace values after known person-name field labels.
+    # 2. Replaces values after known person-name field labels.
     protected = protected_token_spans(current)
 
     def _sub_label(match: re.Match[str]) -> str:
@@ -272,7 +272,7 @@ def deid_string(
 
     current = FIELD_LABEL_RE.sub(_sub_label, current)
 
-    # 3. Replace dictionary names and names discovered from field labels.
+    # 3. Replaces dictionary names and names discovered from field labels.
     if active_dict_re is not None:
         current = _replace_pattern(
             current,
@@ -297,7 +297,7 @@ def deid_string(
                 normalizer=lambda v: extra_lookup.get(v.strip().lower(), v.strip()),
             )
 
-    # 4. Replace structured patterns in specificity order.
+    # 4. Replaces structured patterns in specificity order.
     current = _replace_pattern(
         current,
         TAIWAN_ID_RE,
@@ -324,7 +324,7 @@ def check_string(
     name_dict: Sequence[str] = (),
     dict_pattern: re.Pattern[str] | None = None,
 ) -> dict[str, int]:
-    """Scan text for remaining personal identifiers and return counts by type."""
+    """Scans text for remaining personal identifiers and returns counts by type."""
     counts: dict[str, int] = {}
     if not text:
         return counts
@@ -339,7 +339,7 @@ def check_string(
 
     active_dict_re = dict_pattern if dict_pattern is not None else compile_dict_pattern(name_dict)
 
-    # Check values after identifier labels.
+    # Checks values after identifier labels.
     for match in ID_LABEL_RE.finditer(text):
         span = match.span(2)
         if is_token(match.group(2)) or _skip(span):
@@ -347,7 +347,7 @@ def check_string(
         occupied.append(span)
         _add_count(counts, "mrn")
 
-    # Check values after field labels.
+    # Checks values after field labels.
     for match in FIELD_LABEL_RE.finditer(text):
         val_start = match.start(2)
         val_text, val_len = _extract_label_value(match.group(2))
@@ -369,7 +369,7 @@ def check_string(
         occupied.append(span)
         _add_count(counts, "name")
 
-    # Check dictionary names.
+    # Checks dictionary names.
     if active_dict_re is not None:
         for match in active_dict_re.finditer(text):
             span = match.span()
@@ -378,7 +378,7 @@ def check_string(
             occupied.append(span)
             _add_count(counts, "name")
 
-    # Check structured regex patterns in specificity order.
+    # Checks structured regex patterns in specificity order.
     checks: list[tuple[str, re.Pattern[str], Any]] = [
         ("url", URL_RE, None),
         ("email", EMAIL_RE, None),
@@ -406,7 +406,7 @@ _MD_SEPARATOR_RE = re.compile(r"^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)*\|?\
 
 
 def _md_cells(line: str, offset: int) -> list[tuple[int, int, str]] | None:
-    """Return (start, end, text) for each cell of a Markdown table row, or None."""
+    """Returns (start, end, text) for each cell of a Markdown table row, or None."""
     stripped = line.strip()
     if not stripped.startswith("|") or stripped.count("|") < 2:
         return None
@@ -421,10 +421,10 @@ def _md_cells(line: str, offset: int) -> list[tuple[int, int, str]] | None:
 
 
 def markdown_value_spans(text: str) -> list[tuple[int, int, str]]:
-    """Find personal values in Markdown tables: (start, end, token kind).
+    """Finds personal values in Markdown tables: (start, end, token kind).
 
-    Two shapes: a header row with personal column names ("| 姓名 | 年齡 |"), and
-    label-value rows ("| 姓名 | 王小明 |").
+    It handles two shapes. One is a header row with personal column names ("| 姓名 | 年齡 |").
+    The other is a label-value row ("| 姓名 | 王小明 |").
     """
     lines = text.splitlines(keepends=True)
     offsets: list[int] = []
@@ -470,7 +470,7 @@ def _deid_markdown_tables(
     lookup: dict[str, str],
     discovered: set[str],
 ) -> str:
-    """Replace personal values in Markdown tables with tokens."""
+    """Replaces personal values in Markdown tables with tokens."""
     for start, end, kind in sorted(markdown_value_spans(text), reverse=True):
         value = text[start:end]
         canonical = _canonical_personal(value, kind, lookup)
@@ -489,7 +489,7 @@ def deid_text_file(
     name_dict: Sequence[str] = (),
     dry_run: bool = False,
 ) -> dict[str, int]:
-    """De-identify a plain text file (.txt, .md, .log)."""
+    """De-identifies a plain text file (.txt, .md, .log)."""
     raw = src_path.read_text(encoding="utf-8-sig")
     dict_re = compile_dict_pattern(name_dict)
     lookup = _canonical_dict_lookup(name_dict)
@@ -526,7 +526,7 @@ def deid_text_file(
 
 
 def check_text_file(path: Path, *, name_dict: Sequence[str] = ()) -> dict[str, int]:
-    """Scan a plain text file and return hit counts by type."""
+    """Scans a plain text file and returns hit counts by type."""
     raw = path.read_text(encoding="utf-8-sig")
     dict_re = compile_dict_pattern(name_dict)
     counts = check_string(raw, dict_pattern=dict_re)
@@ -544,7 +544,7 @@ def deid_table_file(
     name_dict: Sequence[str] = (),
     dry_run: bool = False,
 ) -> dict[str, int]:
-    """De-identify a CSV or TSV file while keeping its table shape."""
+    """De-identifies a CSV or TSV file while keeping its table shape."""
     raw = src_path.read_text(encoding="utf-8-sig")
     rows = list(csv.reader(io.StringIO(raw), delimiter=delimiter))
     dict_re = compile_dict_pattern(name_dict)
@@ -631,7 +631,7 @@ def check_table_file(
     delimiter: str = ",",
     name_dict: Sequence[str] = (),
 ) -> dict[str, int]:
-    """Scan a CSV or TSV file for remaining personal identifiers."""
+    """Scans a CSV or TSV file for remaining personal identifiers."""
     raw = path.read_text(encoding="utf-8-sig")
     rows = list(csv.reader(io.StringIO(raw), delimiter=delimiter))
     dict_re = compile_dict_pattern(name_dict)
@@ -666,7 +666,7 @@ def _tokenize_personal_value(
     lookup: dict[str, str],
     discovered: set[str],
 ) -> Any:
-    """Tokenize a value under a personal key. Lists get the same kind for each item."""
+    """Tokenizes a value under a personal key. Lists get the same kind for each item."""
     if isinstance(value, list):
         return [
             _tokenize_personal_value(
@@ -770,7 +770,7 @@ def deid_json_file(
     name_dict: Sequence[str] = (),
     dry_run: bool = False,
 ) -> dict[str, int]:
-    """De-identify string values and personal-field keys in a JSON file."""
+    """De-identifies string values and personal-field keys in a JSON file."""
     data = json.loads(src_path.read_text(encoding="utf-8-sig"))
     dict_re = compile_dict_pattern(name_dict)
     lookup = _canonical_dict_lookup(name_dict)
@@ -806,7 +806,7 @@ def deid_json_file(
 
 
 def _personal_value_hits(value: Any) -> int:
-    """Count raw (not tokenized) scalar values under a personal key, also inside lists."""
+    """Counts raw (not tokenized) scalar values under a personal key, also inside lists."""
     if isinstance(value, list):
         return sum(_personal_value_hits(item) for item in value)
     if isinstance(value, bool) or value is None:
@@ -843,7 +843,7 @@ def _check_json_node(
 
 
 def check_json_file(path: Path, *, name_dict: Sequence[str] = ()) -> dict[str, int]:
-    """Scan a JSON file for remaining personal identifiers."""
+    """Scans a JSON file for remaining personal identifiers."""
     data = json.loads(path.read_text(encoding="utf-8-sig"))
     dict_re = compile_dict_pattern(name_dict)
     counts: dict[str, int] = {}
@@ -865,7 +865,7 @@ _NOT_NAMES = frozenset({
 
 
 def plausible_name(value: str) -> bool:
-    """Return True for a value that can be a person name (not a token or a number)."""
+    """Returns True for a value that can be a person name (not a token or a number)."""
     text = value.strip()
     if not text or is_token(text) or not any(ch.isalpha() for ch in text):
         return False
@@ -893,12 +893,12 @@ def _label_names(raw: str) -> set[str]:
 
 
 def names_from_text_file(path: Path) -> set[str]:
-    """Collect names after name labels and in Markdown name columns."""
+    """Collects names after name labels and in Markdown name columns."""
     return _label_names(path.read_text(encoding="utf-8-sig"))
 
 
 def names_from_table_file(path: Path, *, delimiter: str) -> set[str]:
-    """Collect names from name columns and from labels inside cells."""
+    """Collects names from name columns and from labels inside cells."""
     rows = list(csv.reader(io.StringIO(path.read_text(encoding="utf-8-sig")), delimiter=delimiter))
     names: set[str] = set()
     if not rows:
@@ -930,7 +930,7 @@ def _json_names(node: Any, names: set[str]) -> None:
 
 
 def names_from_json_file(path: Path) -> set[str]:
-    """Collect names under name keys and after labels in string values."""
+    """Collects names under name keys and after labels in string values."""
     names: set[str] = set()
     _json_names(json.loads(path.read_text(encoding="utf-8-sig")), names)
     return names

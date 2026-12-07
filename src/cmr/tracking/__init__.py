@@ -1,7 +1,7 @@
-"""Generic experiment tracking, tuning, comparison, and export layer.
+"""Provides a generic layer for experiment tracking, tuning, comparison, and export.
 
-This package contains no domain-specific imports or metric definitions so it can
-be reused directly in other ML projects.
+This package has no domain-specific imports or metric definitions.
+Other ML projects can reuse it directly.
 """
 from __future__ import annotations
 

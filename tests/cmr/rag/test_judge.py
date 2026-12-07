@@ -1,4 +1,4 @@
-"""Support judge: parser, quote check, calibration pairs, sealed prompt scan, fake client round trip."""
+"""Tests the support judge: parser, quote check, calibration pairs, sealed prompt scan and fake client round trip."""
 from __future__ import annotations
 
 import dataclasses

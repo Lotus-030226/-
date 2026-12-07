@@ -1,4 +1,4 @@
-"""ACDC dataset I/O: Info.cfg metadata, NIfTI volumes, spacing, and ED/ES frames."""
+"""Reads and writes ACDC data: Info.cfg metadata, NIfTI volumes, spacing, and ED/ES frames."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -17,7 +17,7 @@ ACDC_PLACEHOLDER_SFORM = np.diag([-1.0, -1.0, 1.0, 1.0])
 
 @dataclass(frozen=True)
 class PatientMeta:
-    """Patient metadata from Info.cfg. Disease Group is intentionally excluded."""
+    """Holds patient metadata from Info.cfg. It excludes Disease Group on purpose."""
 
     patient_id: str
     ed_frame: int
@@ -29,7 +29,7 @@ class PatientMeta:
 
 @dataclass(frozen=True)
 class NiftiVolume:
-    """Loaded 3D NIfTI volume with resolved physical affine in mm."""
+    """Holds a loaded 3D NIfTI volume with a resolved physical affine in mm."""
 
     data: np.ndarray
     affine: np.ndarray
@@ -41,7 +41,7 @@ class NiftiVolume:
 
 
 def canonical_label(value: str | None) -> str:
-    """Normalize ACDC diagnosis group names (maps ARV to RV)."""
+    """Normalizes ACDC diagnosis group names (maps ARV to RV)."""
     label = "RV" if value == "ARV" else value
     if label not in ACDC_CLASSES:
         raise ValueError(f"Unknown ACDC group label: {value}")
@@ -49,7 +49,7 @@ def canonical_label(value: str | None) -> str:
 
 
 def read_info_cfg(path: Path | str) -> dict[str, str]:
-    """Parse an ACDC Info.cfg file into a key-value dict."""
+    """Parses an ACDC Info.cfg file into a key-value dict."""
     info_path = Path(path)
     if not info_path.is_file():
         raise FileNotFoundError(f"Info.cfg not found: {info_path}")
@@ -67,7 +67,7 @@ def read_info_cfg(path: Path | str) -> dict[str, str]:
 
 
 def read_patient_metadata(patient_dir: Path | str) -> PatientMeta:
-    """Read ED/ES frames and body measurements from Info.cfg, excluding Group."""
+    """Reads ED/ES frames and body measurements from Info.cfg, excluding Group."""
     pdir = Path(patient_dir)
     info = read_info_cfg(pdir / "Info.cfg")
 
@@ -102,7 +102,7 @@ def read_patient_metadata(patient_dir: Path | str) -> PatientMeta:
 
 
 def read_patient_group(patient_dir: Path | str) -> str | None:
-    """Read canonical ACDC disease group from Info.cfg for training targets or evaluation only."""
+    """Reads canonical ACDC disease group from Info.cfg for training targets or evaluation only."""
     info = read_info_cfg(Path(patient_dir) / "Info.cfg")
     raw = info.get("Group")
     if not raw:
@@ -111,7 +111,7 @@ def read_patient_group(patient_dir: Path | str) -> str | None:
 
 
 def discover_patients(acdc_dir: Path | str, splits: tuple[str, ...] = ("training", "testing")) -> dict[str, list[Path]]:
-    """Discover sorted anonymized patient directories per split."""
+    """Discovers sorted anonymized patient directories per split."""
     base = Path(acdc_dir)
     cohorts: dict[str, list[Path]] = {}
     seen: set[str] = set()
@@ -130,7 +130,7 @@ def discover_patients(acdc_dir: Path | str, splits: tuple[str, ...] = ("training
 
 
 def find_patient_dir(case_ref: str | Path, acdc_dir: Path | None = None) -> Path:
-    """Resolve a case directory path or a safe single-level patient ID."""
+    """Resolves a case directory path or a safe single-level patient ID."""
     raw = str(case_ref)
     candidate = Path(case_ref)
     if candidate.is_dir():
@@ -148,7 +148,7 @@ def find_patient_dir(case_ref: str | Path, acdc_dir: Path | None = None) -> Path
 
 
 def get_phase_paths(patient_dir: Path | str, meta: PatientMeta | None = None) -> dict[str, Path | None]:
-    """Return ED/ES image paths and optional GT mask paths for a patient directory."""
+    """Returns ED/ES image paths and optional GT mask paths for a patient directory."""
     pdir = Path(patient_dir)
     info = meta or read_patient_metadata(pdir)
     pid = info.patient_id
@@ -166,10 +166,10 @@ def get_phase_paths(patient_dir: Path | str, meta: PatientMeta | None = None) ->
 
 
 def resolve_physical_affine(img: nib.Nifti1Image) -> tuple[np.ndarray, tuple[float, float, float], str, str]:
-    """Resolve physical mm affine from NIfTI header without modifying disk files.
+    """Resolves physical mm affine from NIfTI header without modifying disk files.
 
-    Handles the known ACDC placeholder sform diag(-1, -1, 1, 1) with unknown units
-    by applying header.get_zooms()[:3], matching official ACDC metrics.
+    Handles the known ACDC placeholder sform diag(-1, -1, 1, 1) with unknown units.
+    Applies header.get_zooms()[:3] to match the official ACDC metrics.
     """
     zooms = tuple(float(z) for z in img.header.get_zooms()[:3])
     if any(not math.isfinite(z) or z <= 0 for z in zooms):
@@ -197,7 +197,7 @@ def resolve_physical_affine(img: nib.Nifti1Image) -> tuple[np.ndarray, tuple[flo
 
 
 def load_nifti_volume(path: Path | str, *, is_mask: bool = False) -> NiftiVolume:
-    """Load a 3D NIfTI image or integer label mask with resolved mm affine."""
+    """Loads a 3D NIfTI image or integer label mask with resolved mm affine."""
     nifti_path = Path(path)
     img = nib.load(str(nifti_path))
     raw = np.asarray(img.dataobj)
@@ -230,7 +230,7 @@ def save_nifti_mask(
     *,
     reference_header: nib.Nifti1Header | None = None,
 ) -> Path:
-    """Save a 3D or 4D uint8 segmentation mask with explicit mm sform affine."""
+    """Saves a 3D or 4D uint8 segmentation mask with explicit mm sform affine."""
     arr = np.asarray(mask)
     if arr.ndim not in (3, 4):
         raise ValueError(f"Expected 3D or 4D mask array, got shape {arr.shape}")

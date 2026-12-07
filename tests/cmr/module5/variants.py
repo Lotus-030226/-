@@ -1,9 +1,11 @@
-"""Synthetic module5_input variants for the module 5 tests and for scripts/run_module5_variants.py.
+"""Builds synthetic module5_input variants for the module 5 tests and for scripts/run_module5_variants.py.
 
-All variants start from fixture A (synthetic numbers, no clinical meaning). Each one is internally consistent:
-the values come from the volumes (SV = EDV - ESV, EF = SV / EDV, indices = value / BSA, CO = SV * HR), the status
-and mark come from the reference range, and the findings, abnormal findings, system conclusion, research candidate
-and retrieval query follow from the status. Reference ranges of the female variant are synthetic too.
+All variants start from fixture A (synthetic numbers, no clinical meaning).
+Each variant is internally consistent:
+- the values come from the volumes (SV = EDV - ESV, EF = SV / EDV, indices = value / BSA, CO = SV * HR);
+- the status and mark come from the reference range;
+- the findings, abnormal findings, system conclusion, research candidate, and retrieval query follow from the status.
+Reference ranges of the female variant are synthetic too.
 Names and the system conclusion follow spec revisions 5 and 6 (2026-12-03).
 """
 from __future__ import annotations
@@ -45,7 +47,7 @@ _CANDIDATES = {
 _CONCLUSION_OPTIONAL = {"lv_edv": "左心室舒張末期容積", "lv_esv": "左心室收縮末期容積", "myocardial_mass": "左心室心肌質量"}
 QC_REASON = "分割品質檢查未通過，不判讀"
 RV_QC_DETAIL = "右心室收縮末期容積大於或等於舒張末期容積（ED／ES 可能顛倒或分割錯誤）"
-# Classification lines without a research candidate (team answer 2026-12-04).
+# Classification lines without a research candidate.
 _CLASSIFICATION_LINES = {
     "insufficient_data": "疾病分類：資料不足（無法分類）。",
     "out_of_scope": "疾病分類：超出範圍（無法分類）。",
@@ -92,12 +94,13 @@ def build_variant(
     classification: str | None = None,
     qc_warning: str | None = None,
 ) -> dict[str, Any]:
-    """Build one consistent module5_input from the volumes. `blocked` maps a metric key to its reason.
+    """Builds one consistent module5_input from the volumes. `blocked` maps a metric key to its reason.
 
-    The research candidate follows the real model (team answer 2026-12-04): decision_status "review_required",
-    label 需人工審閱（研究候選：X）, and a 候選排序 line after the 疾病分類 line. needs_review=True gives the test value
-    of spec example A ("needs_review", no 候選排序 line). classification ("insufficient_data", "out_of_scope",
-    "failed") gives a state without a candidate. qc_warning adds the line 分割品質檢查有警示（…）。
+    The research candidate follows the real model: decision_status "review_required", label 需人工審閱（研究候選：X）,
+    and a 候選排序 line after the 疾病分類 line.
+    needs_review=True gives the test value of spec example A ("needs_review", no 候選排序 line).
+    classification ("insufficient_data", "out_of_scope", "failed") gives a state without a candidate.
+    qc_warning adds the line 分割品質檢查有警示（…）。
     """
     base = json.loads(FIXTURE_A.read_text(encoding="utf-8"))
     ranges = _RANGES_M if sex == "男" else _RANGES_F
@@ -153,7 +156,7 @@ def build_variant(
     def word(m: dict[str, Any]) -> str:
         return {"normal": "正常", "high": "偏高", "low": "偏低"}[m["status"]]
 
-    # System conclusion of spec revision 6 and the team answers of 2026-12-04. Metric lines have no final period.
+    # System conclusion of spec revision 6. Metric lines have no final period.
     # Only absolute values: LVEF always (when not blocked), LVEDV, LVESV and LVM only when high or low.
     metric_lines: list[str] = []
     if "lvef" in by_key:
@@ -180,7 +183,7 @@ def build_variant(
         lines.append(_CLASSIFICATION_LINES["failed"])
     else:
         lines.append(f"疾病分類：需人工審閱（研究候選：{zh}）。")
-        if not needs_review:  # the real model adds the ranking; the needs_review test value of example A has none
+        if not needs_review:  # the real model adds the ranking. The needs_review test value of example A has none.
             lines.append("候選排序：" + " > ".join(_CANDIDATES[c] for c in ranking) + "。")
     if indication:
         lines.append(f"檢查適應症：{indication}。")
@@ -246,7 +249,7 @@ def variant_names() -> list[str]:
 
 
 def make_variant(name: str) -> dict[str, Any]:
-    """Return the module5_input of one variant (a new dict each time)."""
+    """Returns the module5_input of one variant (a new dict each time)."""
     kwargs, _ = SPECS[name]
     return build_variant(**deepcopy(kwargs))
 

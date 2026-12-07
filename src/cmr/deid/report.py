@@ -1,4 +1,4 @@
-"""Report models and JSON writer for de-identification runs."""
+"""Defines the report models and writes the JSON report of de-identification runs."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -10,13 +10,13 @@ from cmr.deid.rules import IMAGE_REVIEW_PIXEL_TEXT
 
 
 def _count_keys(counts: dict[str, int]) -> dict[str, int]:
-    """Prefix count keys so the scanner never reads them as personal field names."""
+    """Prefixes count keys so the scanner never reads them as personal field names."""
     return {f"n_{key}": int(value) for key, value in sorted(counts.items())}
 
 
 @dataclass
 class FileResult:
-    """Per-file de-identification result containing only tokens and counts."""
+    """Holds the de-identification result of one file: tokens and counts only."""
 
     file_token: str
     format: str
@@ -28,7 +28,7 @@ class FileResult:
     error: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
-        """Serialize this file record without any original values."""
+        """Serializes this file record without any original values."""
         return {
             "file_token": self.file_token,
             "format": self.format,
@@ -43,7 +43,7 @@ class FileResult:
 
 @dataclass
 class DeidReport:
-    """Aggregate report for a de-identification run."""
+    """Holds the aggregate report of a de-identification run."""
 
     dry_run: bool = False
     assume_clean_pixels: bool = False
@@ -51,11 +51,11 @@ class DeidReport:
     files: list[FileResult] = field(default_factory=list)
 
     def add(self, item: FileResult) -> None:
-        """Append one file result to the report."""
+        """Appends one file result to the report."""
         self.files.append(item)
 
     def to_dict(self) -> dict[str, Any]:
-        """Build a JSON-ready report dictionary with counts, reviews, and failures."""
+        """Builds a JSON-ready report dictionary with counts, reviews, and failures."""
         counts_by_type: dict[str, int] = {}
         needs_review: list[dict[str, Any]] = []
         failed: list[dict[str, Any]] = []
@@ -109,7 +109,7 @@ class DeidReport:
         }
 
     def write(self, out_dir: Path) -> Path:
-        """Write report.json into out_dir."""
+        """Writes report.json into out_dir."""
         report_path = out_dir / "report.json"
         out_dir.mkdir(parents=True, exist_ok=True)
         payload = json.dumps(self.to_dict(), indent=2, ensure_ascii=False) + "\n"

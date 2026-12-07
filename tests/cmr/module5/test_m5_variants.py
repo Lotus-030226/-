@@ -1,4 +1,4 @@
-"""The variant generator, the variants script helpers and the prompt requirements (fake client, no network)."""
+"""Tests the variant generator, the variants script helpers and the prompt requirements (fake client, no network)."""
 from __future__ import annotations
 
 import importlib.util
@@ -74,7 +74,7 @@ def test_variant_specifics():
     assert "RV_DILATION" in {a["code"] for a in d["rv_dilation"]["abnormal_findings"]}
     assert "RV_SYS_DYSFUNCTION" in {a["code"] for a in d["low_rvef"]["abnormal_findings"]}
     assert len(d["blocked_rv"]["blocked_keys"]) == 7
-    assert "blocked_lvef_only" not in d  # LVEF blocked gives assessable=false; a defensive unit test covers it
+    assert "blocked_lvef_only" not in d  # LVEF blocked gives assessable=false. A defensive unit test covers it.
     assert {"co", "ci", "lv_edvi", "mass_index"} <= set(d["no_height_weight"]["blocked_keys"])
     assert d["female_patient"]["patient"]["sex"] == "女" and d["female_patient"]["metrics"][0]["ref_sex"] == "F"
     assert d["age_17"]["patient"]["age"] == 17

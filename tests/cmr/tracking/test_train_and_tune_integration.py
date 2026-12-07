@@ -1,4 +1,4 @@
-"""Integration tests for train_unet tracking invariance, failure safety, seeds, registry, and tune_unet."""
+"""Tests train_unet tracking invariance, failure safety, seeds, registry, and tune_unet."""
 from __future__ import annotations
 
 import csv
@@ -18,7 +18,7 @@ from cmr.utils.device import get_device_config
 
 
 def _make_synthetic_dataset(root: Path, *, n_train: int = 4, n_val: int = 2, with_corrupt_test: bool = False) -> Path:
-    """Create tiny 32x32 synthetic .pt slices and preprocess_split.json."""
+    """Creates tiny 32x32 synthetic .pt slices and preprocess_split.json."""
     gen = torch.Generator().manual_seed(123)
     for split, count in (("train", n_train), ("val", n_val)):
         folder = root / split
@@ -81,7 +81,7 @@ def _read_history_rows(path: Path) -> list[dict[str, float]]:
 
 
 def test_train_numerical_invariance_with_and_without_tracking(tmp_path: Path) -> None:
-    """Tracking must not change any training numbers or checkpoint weights for the same seed."""
+    """Checks that tracking does not change any training numbers or checkpoint weights for the same seed."""
     data_dir = _make_synthetic_dataset(tmp_path / "data")
     cfg = _tiny_config(epochs=2)
     cpu_cfg = get_device_config("cpu")
@@ -126,7 +126,7 @@ def test_train_numerical_invariance_with_and_without_tracking(tmp_path: Path) ->
                 continue
             assert row_a[key] == pytest.approx(row_b[key], abs=1e-7)
 
-    # Check Addendum I performance tags on the tracked MLflow run.
+    # Checks the performance tags on the tracked MLflow run.
     m_tracked = json.loads((run_tracked / "metrics.json").read_text(encoding="utf-8"))
     target = resolve_tracking_uri(local_root=tmp_path / "store")
     client = MlflowClient(tracking_uri=target.uri)
@@ -151,7 +151,7 @@ def test_train_numerical_invariance_with_and_without_tracking(tmp_path: Path) ->
 
 
 def test_train_survives_tracking_log_failure(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """A failing MLflow call during training warns and does not stop training."""
+    """Checks that a failing MLflow call during training warns and does not stop training."""
     data_dir = _make_synthetic_dataset(tmp_path / "data")
     cfg = _tiny_config(epochs=1)
     cpu_cfg = get_device_config("cpu")
@@ -179,7 +179,7 @@ def test_train_survives_tracking_log_failure(tmp_path: Path, monkeypatch: pytest
 
 
 def test_train_offline_fallback_and_model_registry_resolution(tmp_path: Path) -> None:
-    """Offline train logs cmr.offline=true and --register makes models:/cmr-unet2d@champion work."""
+    """Checks that offline train logs cmr.offline=true and --register makes models:/cmr-unet2d@champion work."""
     data_dir = _make_synthetic_dataset(tmp_path / "data")
     cfg = _tiny_config(epochs=1)
     cpu_cfg = get_device_config("cpu")
@@ -220,7 +220,7 @@ def test_train_offline_fallback_and_model_registry_resolution(tmp_path: Path) ->
 
 
 def test_train_unet_seeds_creates_group_summary(tmp_path: Path) -> None:
-    """Repeated seeds run under one group tag and export mean ± SD summary."""
+    """Checks that repeated seeds run under one group tag and export mean ± SD summary."""
     data_dir = _make_synthetic_dataset(tmp_path / "data")
     cfg = _tiny_config(epochs=1)
     cpu_cfg = get_device_config("cpu")
@@ -243,7 +243,7 @@ def test_train_unet_seeds_creates_group_summary(tmp_path: Path) -> None:
 
 
 def test_tune_unet_two_trials_one_epoch_never_uses_test_split(tmp_path: Path) -> None:
-    """tune_unet runs 2 trials x 1 epoch on synthetic data, logs nested runs, and skips test split."""
+    """Checks that tune_unet runs 2 trials x 1 epoch on synthetic data, logs nested runs, and skips test split."""
     data_dir = _make_synthetic_dataset(tmp_path / "data", with_corrupt_test=True)
     cfg = _tiny_config(epochs=1)
     cpu_cfg = get_device_config("cpu")
@@ -298,7 +298,7 @@ def test_tune_unet_two_trials_one_epoch_never_uses_test_split(tmp_path: Path) ->
 def test_train_skips_env_tags_when_untracked_and_ends_tracker_on_early_error(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """When track=False, env tags are skipped; when setup fails after start(), tracker.end() still runs."""
+    """Checks that when track=False, env tags are skipped; when setup fails after start(), tracker.end() still runs."""
     import cmr.seg.train as train_mod
     from cmr.tracking import SafeTracker
 
@@ -321,7 +321,7 @@ def test_train_skips_env_tags_when_untracked_and_ends_tracker_on_early_error(
         )
         assert (rdir / "best.pt").is_file()
 
-    # Now fail during dataset loading right after active_tracker.start().
+    # Fails during dataset loading right after active_tracker.start().
     ended_statuses: list[str] = []
     orig_end = SafeTracker.end
 

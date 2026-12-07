@@ -19,7 +19,7 @@ def unavailable_aha_rows(
     source: str = "prediction",
     status: str = "unavailable",
 ) -> list[dict[str, Any]]:
-    """Build 17 empty AHA rows; segment 17 always stays unavailable."""
+    """Builds 17 empty AHA rows; segment 17 always stays unavailable."""
     rows: list[dict[str, Any]] = []
     for seg_id in range(1, 18):
         rows.append(
@@ -102,7 +102,7 @@ def run_aha(
     step_mm: float = 0.1,
     max_length_mm: float = 50.0,
 ) -> dict[str, Any]:
-    """Run AHA 16-segment mapping and 2D Laplace thickness; return tables and QC."""
+    """Runs AHA 16-segment mapping and 2D Laplace thickness; returns tables and QC."""
     cfg = config or AHAConfig()
     ed_arr = np.asarray(ed_mask)
     es_arr = np.asarray(es_mask)

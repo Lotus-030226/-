@@ -1,4 +1,4 @@
-"""Rule by rule tests of cmr.module5.check (spec section 9): one passing and one failing sentence per rule."""
+"""Tests cmr.module5.check rule by rule (spec section 9): one passing and one failing sentence per rule."""
 from __future__ import annotations
 
 import pytest
@@ -88,7 +88,7 @@ def test_numbers_quoted_threshold_needs_marker(fixture_input):
     passages = ["LVEF below 40% is a threshold.", "other text"]
     assert not check_numbers("LVEF 為 60.0%，指引的門檻為 40%。", data, n_citations=2, passages=passages)["ok"]
     assert check_numbers("LVEF 為 60.0%，指引的門檻為 40% [1]。", data, n_citations=2, passages=passages)["ok"]
-    assert check_numbers("LVEF 為 60.0%，指引的門檻為 40% [1]。", data, n_citations=2)["ok"]  # without passage texts: marker only
+    assert check_numbers("LVEF 為 60.0%，指引的門檻為 40% [1]。", data, n_citations=2)["ok"]  # without passage texts, the marker alone is enough
 
 
 def test_numbers_quoted_threshold_marker_must_cite_a_passage_with_that_number(fixture_input):

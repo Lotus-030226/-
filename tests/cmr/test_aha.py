@@ -10,13 +10,13 @@ from cmr.aha.thickness import solve_laplace_potential_2d
 
 
 def _synthetic_biventricular_masks() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Build a synthetic 64x64x6 short-axis stack with LV ring + adjacent RV crescent."""
+    """Builds a synthetic 64x64x6 short-axis stack with LV ring + adjacent RV crescent."""
     ed = np.zeros((64, 64, 6), dtype=np.uint8)
     es = np.zeros((64, 64, 6), dtype=np.uint8)
     ii, jj = np.indices((64, 64))
     cx, cy = 32.0, 32.0
 
-    # Vary LV radius from apex (k=0) to base (k=5) so apex/base split is unambiguous.
+    # Varies LV radius from apex (k=0) to base (k=5) so apex/base split is unambiguous.
     for k in range(6):
         lv_r_ed = 7.0 + 0.8 * k
         myo_r_ed = lv_r_ed + 5.0  # 5 mm thickness at 1 mm spacing

@@ -1,4 +1,4 @@
-"""Compare retrieval strategies on a gold set, or inspect candidate-aware queries on cases.
+"""Compares retrieval strategies on a gold set, or inspects candidate-aware queries on cases.
 
 Gold mode:  eval_retrieval.py --gold FILE --index-dir DIR [--rerank] [--device cpu]
 Cases mode: eval_retrieval.py --cases FILE --index-dir DIR [--n 5] [--rerank]
@@ -26,7 +26,7 @@ KS = (1, 3, 5)
 
 
 def load_gold(path: Path) -> list[dict[str, Any]]:
-    """Load a gold retrieval file (JSON list)."""
+    """Loads a gold retrieval file (JSON list)."""
     data = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(data, list):
         raise ValueError("Gold file must hold a JSON list")
@@ -34,7 +34,7 @@ def load_gold(path: Path) -> list[dict[str, Any]]:
 
 
 def gold_rank(item: dict[str, Any], retrieved: list[RetrievedPassage]) -> int | None:
-    """Return the 1-based rank of the first expected passage, or None."""
+    """Returns the 1-based rank of the first expected passage, or None."""
     ids = {str(item["expected_passage_id"])} if item.get("expected_passage_id") else set()
     ids.update(str(x) for x in item.get("expected_passage_ids") or [])
     sub = _normalize_text(str(item.get("expected_substring") or ""))
@@ -47,7 +47,7 @@ def gold_rank(item: dict[str, Any], retrieved: list[RetrievedPassage]) -> int | 
 def strategy_table(
     index: VectorIndex, base: RetrievalConfig, rerank: bool, reranker_ok: bool
 ) -> dict[str, Callable[[str], list[RetrievedPassage]]]:
-    """Return strategy name -> function(query) giving the top 5 passages."""
+    """Returns strategy name -> function(query) giving the top 5 passages."""
     plain = base.with_changes(exclude_docs=[], drop_abbreviation_passages=False, rerank=False)
     filt = base.with_changes(rerank=False)
     top = 5

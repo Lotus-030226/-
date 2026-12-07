@@ -341,7 +341,7 @@ function citeText(c) {
   return JSON.stringify(c);
 }
 
-/* Show the module 5 text as headed parts and lists (text_blocks from the server); fall back to the raw text. */
+/* Shows the module 5 text as headed parts and lists (text_blocks from the server); falls back to the raw text. */
 function m5Html(m5) {
   if (!Array.isArray(m5.text_blocks) || !m5.text_blocks.length) return esc(m5.text);
   return m5.text_blocks.map((b) => b.type === "h" ? `<h4 class="m5h">${esc(b.text)}</h4>`

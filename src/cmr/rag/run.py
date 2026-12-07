@@ -1,4 +1,4 @@
-"""Case preparation and arm runner for the CMR RAG report-generation experiment."""
+"""Prepares cases and runs arms for the CMR RAG report-generation experiment."""
 from __future__ import annotations
 
 import json
@@ -56,7 +56,7 @@ _SUBFOLDER_RE = re.compile(r"^[A-Za-z0-9._-]+(?:/[A-Za-z0-9._-]+)*$")
 
 
 def _atomic_write_text(path: Path, text: str) -> None:
-    """Write UTF-8 text atomically using a sibling temporary file."""
+    """Writes UTF-8 text atomically using a sibling temporary file."""
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
     tmp_path = Path(tmp_name)
@@ -72,7 +72,7 @@ def _atomic_write_text(path: Path, text: str) -> None:
 
 
 def _validate_rag_flag(arm_name: str, arm_cfg: dict[str, Any]) -> bool:
-    """Require arm_cfg['rag'] to be a real boolean (reject string or numeric values)."""
+    """Requires arm_cfg['rag'] to be a real boolean. Rejects string or numeric values."""
     raw_rag = arm_cfg.get("rag", False)
     if not isinstance(raw_rag, bool):
         raise ValueError(
@@ -82,7 +82,7 @@ def _validate_rag_flag(arm_name: str, arm_cfg: dict[str, Any]) -> bool:
 
 
 def _validate_subfolder(arm_name: str, subfolder: Any) -> str | None:
-    """Validate an optional model repository subfolder path without traversal."""
+    """Validates an optional model repository subfolder path without traversal."""
     if subfolder is None:
         return None
     if not isinstance(subfolder, str):
@@ -101,7 +101,7 @@ def _resolve_retrieval_mode(
     arm_cfg: dict[str, Any],
     defaults_cfg: dict[str, Any],
 ) -> str:
-    """Pick the retrieval strategy: argument, then arm config, then defaults, then v1."""
+    """Picks the retrieval strategy: argument, then arm config, then defaults, then v1."""
     raw = explicit if explicit is not None else arm_cfg.get("retrieval", defaults_cfg.get("retrieval", "v1"))
     if raw not in RETRIEVAL_MODES:
         raise ValueError(f"Arm {arm_name!r} retrieval must be one of {RETRIEVAL_MODES}, got {raw!r}")
@@ -109,7 +109,7 @@ def _resolve_retrieval_mode(
 
 
 def hybrid_out_dir(out_dir: Path | str) -> Path:
-    """Return the run folder for hybrid retrieval: same name plus the _hybrid suffix."""
+    """Returns the run folder for hybrid retrieval: same name plus the _hybrid suffix."""
     path = Path(out_dir)
     if path.name.endswith(HYBRID_DIR_SUFFIX):
         return path
@@ -117,7 +117,7 @@ def hybrid_out_dir(out_dir: Path | str) -> Path:
 
 
 def load_arms_config(path: Path | str | None = None) -> dict[str, Any]:
-    """Load configs/rag_arms.yaml and validate top-level sections and arm flags."""
+    """Loads configs/rag_arms.yaml and validates top-level sections and arm flags."""
     cfg_path = Path(path) if path is not None else DEFAULT_ARMS_CONFIG
     data = yaml.safe_load(cfg_path.read_text(encoding="utf-8")) or {}
     if not isinstance(data, dict) or not isinstance(data.get("arms"), dict):
@@ -131,7 +131,7 @@ def load_arms_config(path: Path | str | None = None) -> dict[str, Any]:
 
 
 def _discover_case_json_files(cases_dir: Path) -> list[Path]:
-    """Discover case JSON files inside cases_dir and refuse symlinks escaping the root."""
+    """Discovers case JSON files inside cases_dir and refuses symlinks that escape the root."""
     if not cases_dir.is_dir():
         raise FileNotFoundError(f"Cases directory not found: {cases_dir}")
     resolved_root = cases_dir.resolve()
@@ -164,7 +164,7 @@ def _discover_case_json_files(cases_dir: Path) -> list[Path]:
 
 
 def _load_or_create_local_salt(salt_file: Path) -> str:
-    """Read a persisted local random salt or create one once with 0600 permissions."""
+    """Reads a persisted local random salt, or creates one once with 0600 permissions."""
     if salt_file.is_file():
         existing = salt_file.read_text(encoding="utf-8").strip()
         if existing:
@@ -187,7 +187,7 @@ def _select_stratified(
     limit: int,
     seed: int = 42,
 ) -> list[tuple[str, dict[str, Any], str | None]]:
-    """Select up to limit items evenly across ACDC disease groups in deterministic order."""
+    """Selects up to limit items evenly across ACDC disease groups in deterministic order."""
     if limit >= len(items):
         return items
     by_class: dict[str, list[tuple[str, dict[str, Any], str | None]]] = {c: [] for c in CLASSES}
@@ -241,7 +241,7 @@ def make_cases(
     config: dict[str, Any] | None = None,
     use_dotenv: bool = True,
 ) -> dict[str, Any]:
-    """Build de-identified cases.jsonl and local evaluation labels.json atomically."""
+    """Builds de-identified cases.jsonl and local evaluation labels.json atomically."""
     if cases_dir is None and acdc_dir is None:
         raise ValueError("Provide either --cases-dir or --acdc-dir")
 
@@ -260,7 +260,7 @@ def make_cases(
             raise ValueError(f"CMR_RAG_SALT must have at least {MIN_SALT_LENGTH} characters")
         register_salt_secret(resolved_salt)
 
-    # Build optional ground-truth label lookup from ACDC Info.cfg (kept local, never in cases.jsonl).
+    # Builds an optional ground-truth label lookup from ACDC Info.cfg. It stays local, never in cases.jsonl.
     group_by_patient: dict[str, str] = {}
     if acdc_dir is not None:
         cohorts = discover_patients(acdc_dir, splits=(split,))
@@ -306,8 +306,8 @@ def make_cases(
             patient_dirs = patient_dirs[:limit]
 
         device_cfg = get_device_config(device)
-        # Raw predictions hold raw patient IDs. Write them to a temporary folder
-        # outside out_dir and remove the folder at the end, also on error.
+        # Raw predictions hold raw patient IDs. The code writes them to a temporary folder
+        # outside out_dir and removes the folder at the end, also on error.
         with tempfile.TemporaryDirectory(prefix="cmr_rag_predict_") as tmp_pred:
             pred_root = Path(tmp_pred)
             for pdir in patient_dirs:
@@ -364,10 +364,10 @@ def make_cases(
 
 
 def register_local_salt_for_cases(cases_path: Path | str) -> bool:
-    """Register the rag_salt.key next to cases.jsonl for log masking and the pre-send scan.
+    """Registers the rag_salt.key next to cases.jsonl for log masking and the pre-send scan.
 
     make-cases writes this file when CMR_RAG_SALT is not set.
-    Return True when a salt was found and registered.
+    Returns True when the function finds and registers a salt.
     """
     salt_path = Path(cases_path).parent / SALT_FILE_NAME
     if not salt_path.is_file():
@@ -380,7 +380,7 @@ def register_local_salt_for_cases(cases_path: Path | str) -> bool:
 
 
 def load_cases_jsonl(cases_path: Path | str) -> list[dict[str, Any]]:
-    """Load de-identified cases from a cases.jsonl file created by make-cases.
+    """Loads de-identified cases from a cases.jsonl file created by make-cases.
 
     Every case_id must match ^case_[0-9a-f]{12}$. Raw IDs of any dataset are refused.
     """
@@ -403,7 +403,7 @@ def load_cases_jsonl(cases_path: Path | str) -> list[dict[str, Any]]:
                 raise ValueError(f"Expected JSON object on line {lineno} of {path}")
             cid = str(item.get("case_id") or "").strip()
             if not _ANON_CASE_ID_RE.fullmatch(cid):
-                # Do not echo the ID. It can be a raw patient ID.
+                # Never echo the ID. It can be a raw patient ID.
                 raise ValueError(
                     f"Line {lineno} of {path} has a case_id that is not de-identified "
                     "(expected ^case_[0-9a-f]{12}$); run 'cmr rag make-cases' first."
@@ -413,7 +413,7 @@ def load_cases_jsonl(cases_path: Path | str) -> list[dict[str, Any]]:
 
 
 def _has_classifier_output(case: dict[str, Any]) -> bool:
-    """Return True when the case holds real classifier scores."""
+    """Returns True when the case holds real classifier scores."""
     dc = case.get("disease_candidates")
     if not isinstance(dc, dict):
         return False
@@ -425,7 +425,7 @@ def _has_classifier_output(case: dict[str, Any]) -> bool:
 
 
 def _mask_json_value(obj: Any, secrets: Sequence[str], *, min_len: int = 8) -> tuple[Any, bool]:
-    """Recursively mask registered secret values of at least min_len chars in parsed JSON data."""
+    """Recursively masks registered secret values of at least min_len chars in parsed JSON data."""
     if isinstance(obj, str):
         return mask_registered_secrets(obj, secrets, min_len=min_len)
     if isinstance(obj, list):
@@ -469,7 +469,7 @@ def _estimate_cost_usd(
 
 
 def _read_resume_records(jsonl_path: Path) -> tuple[list[dict[str, Any]], set[str]]:
-    """Parse existing run JSONL, dropping a damaged last line and reporting completed anon IDs."""
+    """Parses existing run JSONL, dropping a damaged last line and reporting completed anon IDs."""
     if not jsonl_path.is_file():
         return [], set()
     text = jsonl_path.read_text(encoding="utf-8", errors="replace")
@@ -496,12 +496,12 @@ def _read_resume_records(jsonl_path: Path) -> tuple[list[dict[str, Any]], set[st
 
 
 def _clean_resume_file(jsonl_path: Path, *, rerun_ids: set[str]) -> set[str]:
-    """Rewrite jsonl_path without damaged lines or stale error rows for completed/rerun IDs."""
+    """Rewrites jsonl_path without damaged lines or stale error rows for completed/rerun IDs."""
     rows, completed = _read_resume_records(jsonl_path)
     if not jsonl_path.is_file():
         return completed
 
-    # Keep the latest valid row per anon_id, dropping earlier error rows and error rows about to rerun.
+    # Keeps the latest valid row per anon_id. Drops earlier error rows and error rows that will rerun.
     latest_by_id: dict[str, dict[str, Any]] = {}
     passthrough: list[dict[str, Any]] = []
     for rec in rows:
@@ -545,10 +545,10 @@ def run_arm(
     retrieval_config: Any | None = None,
     reranker: Any | None = None,
 ) -> dict[str, Any]:
-    """Run one configured experiment arm over de-identified cases and append results to JSONL.
+    """Runs one configured experiment arm over de-identified cases and appends results to JSONL.
 
-    retrieval: "v1" (default, old single-query path) or "hybrid" (cmr.rag.retrieve.retrieve_for_case).
-    Hybrid runs write to a sibling folder named <out_dir>_hybrid, so old results stay untouched.
+    retrieval is "v1" (default, single-query path) or "hybrid" (cmr.rag.retrieve.retrieve_for_case).
+    Hybrid runs write to a sibling folder named <out_dir>_hybrid, so v1 results stay untouched.
     """
     if input_level not in INPUT_LEVELS:
         raise ValueError(f"Unsupported input_level {input_level!r}; expected one of {INPUT_LEVELS}")
@@ -579,7 +579,7 @@ def run_arm(
         if retrieval_cfg.rerank and reranker is None:
             reranker = load_reranker(retrieval_cfg.rerank_model, retrieval_cfg.rerank_device)
 
-    # Register the local salt and all key values before any log or send.
+    # Registers the local salt and all key values before any log or send.
     register_local_salt_for_cases(cases_path)
     if env is not None:
         if env.get("CMR_RAG_SALT"):

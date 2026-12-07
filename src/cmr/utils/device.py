@@ -27,7 +27,7 @@ _AMP_CHOICES = {"fp32": None, "none": None, "fp16": torch.float16, "bf16": torch
 
 
 def _amp_override(default: torch.dtype | None) -> torch.dtype | None:
-    """Return the AMP dtype, or the one set by the environment variable CMR_AMP (fp32, fp16, bf16)."""
+    """Returns the AMP dtype, or the one set by the environment variable CMR_AMP (fp32, fp16, bf16)."""
     raw = os.environ.get("CMR_AMP", "").strip().lower()
     if not raw:
         return default
@@ -71,7 +71,7 @@ def _config_for_type(device_type: str, device_str: str | None = None) -> DeviceC
 
 
 def get_device_config(preferred: str | None = None) -> DeviceConfig:
-    """Select cuda > mps > cpu unless preferred is explicitly specified."""
+    """Selects cuda > mps > cpu unless preferred is explicitly specified."""
     if preferred is not None:
         dev = torch.device(preferred)
         return _config_for_type(dev.type, str(dev))
@@ -83,7 +83,7 @@ def get_device_config(preferred: str | None = None) -> DeviceConfig:
 
 
 def autocast(cfg: DeviceConfig) -> ContextManager:
-    """Return an autocast context manager matching cfg."""
+    """Returns an autocast context manager matching cfg."""
     if cfg.amp_dtype is None:
         return nullcontext()
     return torch.autocast(device_type=cfg.device.type, dtype=cfg.amp_dtype, enabled=True)
@@ -94,7 +94,7 @@ def maybe_compile(
     cfg: DeviceConfig,
     example_input: torch.Tensor | None = None,
 ) -> nn.Module:
-    """Compile the model on CUDA only.
+    """Compiles the model on CUDA only.
 
     With example_input, run one probe forward pass in eval mode.
     If compilation fails, warn and return the eager model.
@@ -127,7 +127,7 @@ def clear_cache(cfg: DeviceConfig) -> None:
 
 
 def dataloader_kwargs(cfg: DeviceConfig) -> dict[str, object]:
-    """Return DataLoader keyword arguments matching cfg."""
+    """Returns DataLoader keyword arguments matching cfg."""
     return {"pin_memory": cfg.pin_memory, "num_workers": cfg.num_workers}
 
 

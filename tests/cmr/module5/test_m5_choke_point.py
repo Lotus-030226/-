@@ -1,4 +1,4 @@
-"""The sealed choke point for the module 5 report prompt (cmr.rag.prompt.build_report_messages)."""
+"""Tests the sealed choke point for the module 5 report prompt (cmr.rag.prompt.build_report_messages)."""
 from __future__ import annotations
 
 import dataclasses

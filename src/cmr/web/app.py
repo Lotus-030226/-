@@ -58,7 +58,7 @@ def _settings_err(exc: Any, http: int) -> tuple[Response, int]:
 
 
 def _info_cfg(path: Path) -> dict[str, float]:
-    """Read Height and Weight of an ACDC Info.cfg (demo case only)."""
+    """Reads Height and Weight of an ACDC Info.cfg (demo case only)."""
     out: dict[str, float] = {}
     for line in path.read_text(encoding="utf-8", errors="ignore").splitlines():
         key, _, val = line.partition(":")
@@ -71,7 +71,7 @@ def _info_cfg(path: Path) -> dict[str, float]:
 
 
 class Resources:
-    """Load the model files and the RAG index once and keep them for the next runs."""
+    """Loads the model files and the RAG index once and keeps them for the next runs."""
 
     def __init__(self, diagnose_config: dict[str, Any]) -> None:
         from cmr.config import load_config
@@ -124,7 +124,7 @@ def create_app(
     arms_config: dict[str, Any] | None = None,
     generate_fn: Callable[..., dict[str, Any]] | None = None,
 ) -> Flask:
-    """Build the app. Tests pass a fake diagnose_fn and resources; production uses run_diagnose."""
+    """Builds the app. Tests pass a fake diagnose_fn and resources; production uses run_diagnose."""
     from cmr.diagnose.flow import load_diagnose_config
     from cmr.rag.run import load_arms_config
 
@@ -248,7 +248,10 @@ def create_app(
 
     @app.post("/api/v1/settings/models")
     def list_models_draft():
-        """Model list for the values on the page (a key typed but not saved yet travels in the body, never the URL)."""
+        """Returns the model list for the values on the page.
+
+        A key typed but not saved yet travels in the body, never in the URL.
+        """
         try:
             draft = _draft(require_model=False)
         except st.SettingsError as exc:
@@ -365,7 +368,7 @@ def create_app(
         return jsonify({"case_id": case_id, "status": job["status"], "result_url": f"/result?case={case_id}"}), 202
 
     def _frame_errors(meta: dict[str, Any]) -> tuple[dict[str, Any] | None, dict[str, Any]]:
-        """Check series_uid, ed_frame and es_frame of the form against the inspected upload."""
+        """Checks series_uid, ed_frame and es_frame of the form against the inspected upload."""
         series = (request.form.get("series_uid") or "").strip()
         known = {r["id"]: r for r in meta.get("series") or []}
         if not SERIES_LABEL_RE.fullmatch(series) or series not in known or series != meta.get("chosen"):
@@ -406,7 +409,7 @@ def create_app(
             shutil.rmtree(udir, ignore_errors=True)
             job = runner.submit(case_id, input_path, input_kind="dicom", intake=intake, frames=frames)
         except QueueFullError:
-            # Give the upload back, so the user can submit again later without a new upload.
+            # Gives the upload back, so the user can submit again later without a new upload.
             if (in_dir / meta["input_name"]).exists() and udir.is_dir():
                 shutil.move(str(in_dir / meta["input_name"]), str(udir / meta["input_name"]))
             runner.discard(case_id)
@@ -453,7 +456,7 @@ def create_app(
 
     @app.post("/api/v1/uploads")
     def create_upload():
-        """Save a DICOM upload (zip or files) and inspect it. Identity fields are not part of this request."""
+        """Saves a DICOM upload (zip or files) and inspects it. Identity fields are not part of this request."""
 
         files = [f for f in request.files.getlist("files") if f and f.filename]
         if not files:
@@ -493,7 +496,7 @@ def create_app(
 
     @app.get("/api/v1/uploads/<upload_id>")
     def inspect_upload(upload_id: str):
-        """Inspect one series of a saved upload (the user picked it from the series list)."""
+        """Inspects one series of a saved upload (the user picked it from the series list)."""
 
         series = (request.args.get("series") or "").strip()
         if not SERIES_LABEL_RE.fullmatch(series):

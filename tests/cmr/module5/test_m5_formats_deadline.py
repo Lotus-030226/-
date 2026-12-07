@@ -1,4 +1,4 @@
-"""Module 5 through the Claude (Anthropic messages) format client, and the deadline_s parameter. No network."""
+"""Tests module 5 through the Claude (Anthropic messages) format client and the deadline_s parameter. No network."""
 from __future__ import annotations
 
 import json
@@ -34,7 +34,7 @@ arms:
 
 
 def _recording_factory(answer):
-    """A factory that builds the real client with an httpx MockTransport. It records every request."""
+    """Builds the real client with an httpx MockTransport. It records every request."""
     sent: list[httpx.Request] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -113,7 +113,7 @@ def _slow_client(fake_client_cls, clock, replies, seconds):
 @pytest.mark.parametrize("deadline, status, calls", [(None, "failed", 1), (300, "done", 2)])
 def test_deadline_parameter_gives_a_slow_model_its_retry(deadline, status, calls, monkeypatch, fixture_input, index_dir,
                                                          arms_config, fake_client_cls, make_factory):
-    """A first call of 100 s: the CLI default (80 s) has no time for it; the web default (300 s) also allows the retry."""
+    """Checks a first call of 100 s: the CLI default (80 s) has no time for it. The web default (300 s) also allows the retry."""
     assert DEADLINE_S == 80.0
     clock = {"t": 0.0}
     monkeypatch.setattr(gen_module, "_now", lambda: clock["t"])

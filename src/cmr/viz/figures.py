@@ -45,7 +45,7 @@ def plot_bullseye(
     *,
     unit: str = "",
 ) -> Path:
-    """Render an AHA 17-segment bullseye plot with segment 17 explicitly unavailable."""
+    """Renders an AHA 17-segment bullseye plot with segment 17 explicitly unavailable."""
     dest = Path(out_path)
     dest.parent.mkdir(parents=True, exist_ok=True)
 
@@ -166,7 +166,7 @@ def plot_mask_overlay(
     gt_es: np.ndarray | None = None,
     spacing: tuple[float, float, float] | None = None,
 ) -> Path:
-    """Plot ED/ES mask overlays (1x2 single prediction or 2x2 GT vs U-Net comparison)."""
+    """Plots ED/ES mask overlays (1x2 single prediction or 2x2 GT vs U-Net comparison)."""
     dest = Path(out_path)
     dest.parent.mkdir(parents=True, exist_ok=True)
     aspect = float(spacing[1] / spacing[0]) if spacing is not None and spacing[0] > 0 else 1.0
@@ -196,7 +196,7 @@ def plot_training_curves(
     out_path: Path | str,
     best_epoch: int | None = None,
 ) -> Path:
-    """Plot 2x2 training curves (loss, global Dice, mIoU, PA) to curves.png."""
+    """Plots 2x2 training curves (loss, global Dice, mIoU, PA) to curves.png."""
     dest = Path(out_path)
     dest.parent.mkdir(parents=True, exist_ok=True)
     if not history or len(history.get("epoch", [])) == 0:
@@ -236,7 +236,7 @@ def plot_confusion_matrix(
     gt_title: str = "GT features",
     suptitle: str = "Research disease candidates (review required; not clinical diagnosis)",
 ) -> Path:
-    """Plot one confusion matrix or paired GT vs U-Net confusion matrices."""
+    """Plots one confusion matrix or paired GT vs U-Net confusion matrices."""
     dest = Path(out_path)
     dest.parent.mkdir(parents=True, exist_ok=True)
 
@@ -274,7 +274,7 @@ def plot_clinical_agreement(
     *,
     title: str = "Clinical agreement: U-Net minus GT (red dashed: 95% LoA)",
 ) -> Path:
-    """Plot 2x2 Bland-Altman clinical agreement panels for LV/RV EDV and EF."""
+    """Plots 2x2 Bland-Altman clinical agreement panels for LV/RV EDV and EF."""
     dest = Path(out_path)
     dest.parent.mkdir(parents=True, exist_ok=True)
 
@@ -324,7 +324,7 @@ def plot_group_bullseye_panel(
     significant_segments: dict[str, set[int]] | None = None,
     group_counts: dict[str, int] | None = None,
 ) -> Path:
-    """Plot a multi-group AHA 17-segment bullseye panel with segment 17 unavailable."""
+    """Plots a multi-group AHA 17-segment bullseye panel with segment 17 unavailable."""
     dest = Path(out_path)
     dest.parent.mkdir(parents=True, exist_ok=True)
     groups = list(group_values.keys())

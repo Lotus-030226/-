@@ -15,7 +15,7 @@ EIGHT_CONNECTED = np.ones((3, 3), dtype=bool)
 
 
 def confusion_matrix(pred, target, num_classes: int = NUM_CLASSES) -> np.ndarray:
-    """Return a (C, C) int64 confusion matrix. Rows are target, columns are pred."""
+    """Returns a (C, C) int64 confusion matrix. Rows are target, columns are pred."""
     pred_t = torch.as_tensor(pred).reshape(-1).long()
     target_t = torch.as_tensor(target).reshape(-1).long()
     if pred_t.shape != target_t.shape:
@@ -34,7 +34,7 @@ def _ratio(numerator: float, denominator: float) -> float:
 
 
 def summarize(cm: np.ndarray) -> dict[str, Any]:
-    """Compute global Dice, IoU, precision, recall, and pixel accuracy from cm."""
+    """Computes global Dice, IoU, precision, recall, and pixel accuracy from cm."""
     cm = np.asarray(cm, dtype=np.int64)
     tp = np.diag(cm)
     fp = cm.sum(axis=0) - tp
@@ -88,7 +88,7 @@ def volume_segmentation_metrics(
     pred: np.ndarray,
     affine: np.ndarray,
 ) -> dict[str, dict[str, Any]]:
-    """Compute 3D native-grid Dice, HD95 (mm), and ASSD (mm) per foreground class.
+    """Computes 3D native-grid Dice, HD95 (mm), and ASSD (mm) per foreground class.
 
     Missing metrics stay None (never zero-filled). One-sided empty structures have
     Dice=0.0, status='fail', and HD95/ASSD=None. Both-empty structures are unavailable.
@@ -186,7 +186,7 @@ def volume_segmentation_metrics(
 
 
 def keep_largest_connected_component(binary_mask: np.ndarray) -> np.ndarray:
-    """Keep the largest 8-connected region of one 2D binary class mask."""
+    """Keeps the largest 8-connected region of one 2D binary class mask."""
     labeled, count = ndimage.label(binary_mask, structure=EIGHT_CONNECTED)
     if count <= 1:
         return binary_mask
@@ -195,7 +195,7 @@ def keep_largest_connected_component(binary_mask: np.ndarray) -> np.ndarray:
 
 
 def apply_lcc_postprocessing(pred_mask: np.ndarray, num_classes: int = NUM_CLASSES) -> np.ndarray:
-    """Keep the largest connected region of each foreground class in one 2D slice."""
+    """Keeps the largest connected region of each foreground class in one 2D slice."""
     cleaned = np.zeros_like(pred_mask)
     for c in range(1, num_classes):
         cleaned[keep_largest_connected_component(pred_mask == c)] = c
@@ -203,7 +203,7 @@ def apply_lcc_postprocessing(pred_mask: np.ndarray, num_classes: int = NUM_CLASS
 
 
 def init_global_counts() -> dict[str, dict[str, int]]:
-    """Initialize TP, FP, FN accumulators for foreground structures."""
+    """Initializes TP, FP, FN accumulators for foreground structures."""
     return {CLASS_NAMES[c]: {"tp": 0, "fp": 0, "fn": 0} for c in FOREGROUND}
 
 
@@ -212,7 +212,7 @@ def update_global_counts(
     gt: np.ndarray,
     pred: np.ndarray,
 ) -> None:
-    """Accumulate native-grid TP, FP, FN for RV, MYO, and LV from one volume pair."""
+    """Accumulates native-grid TP, FP, FN for RV, MYO, and LV from one volume pair."""
     gt_arr = np.asarray(gt)
     pred_arr = np.asarray(pred)
     if gt_arr.shape != pred_arr.shape:
@@ -227,7 +227,7 @@ def update_global_counts(
 
 
 def finalize_global_dice(counts: dict[str, dict[str, int]]) -> dict[str, float | None]:
-    """Compute per-structure and mean global Dice from accumulated TP, FP, FN."""
+    """Computes per-structure and mean global Dice from accumulated TP, FP, FN."""
     out: dict[str, float | None] = {}
     valid: list[float] = []
     for c in FOREGROUND:
@@ -248,7 +248,7 @@ def finalize_global_dice(counts: dict[str, dict[str, int]]) -> dict[str, float |
 
 
 def finalize_global_counts(counts: dict[str, dict[str, int]]) -> dict[str, Any]:
-    """Compute global Dice, IoU, precision, and recall from accumulated TP, FP, FN."""
+    """Computes global Dice, IoU, precision, and recall from accumulated TP, FP, FN."""
     per_struct: dict[str, dict[str, float | None]] = {}
     for c in FOREGROUND:
         name = CLASS_NAMES[c]
@@ -275,7 +275,7 @@ def finalize_global_counts(counts: dict[str, dict[str, int]]) -> dict[str, Any]:
 def global_dice_over_volumes(
     volume_pairs: list[tuple[np.ndarray, np.ndarray]],
 ) -> dict[str, float | None]:
-    """Compute global Dice across a sequence of (gt, pred) native-grid volumes."""
+    """Computes global Dice across a sequence of (gt, pred) native-grid volumes."""
     counts = init_global_counts()
     for gt_arr, pred_arr in volume_pairs:
         update_global_counts(counts, gt_arr, pred_arr)
@@ -283,7 +283,7 @@ def global_dice_over_volumes(
 
 
 def flatten(summary: dict[str, Any], prefix: str = "") -> dict[str, Any]:
-    """Flatten a nested metric summary dict into scalar key-value pairs."""
+    """Flattens a nested metric summary dict into scalar key-value pairs."""
     row: dict[str, Any] = {}
     for key, value in summary.items():
         if isinstance(value, dict):

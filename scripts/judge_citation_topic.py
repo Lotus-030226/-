@@ -1,4 +1,4 @@
-"""Judge whether each cited guideline passage is about the candidate disease it supports (topic support).
+"""Judges whether each cited guideline passage is about the candidate disease it supports (topic support).
 
 Compares two run folders of the same arm (v1 retrieval vs hybrid). Local oMLX only; guideline text only.
 Usage: uv run --extra rag python scripts/judge_citation_topic.py --arm D --runs A=outputs/rag/full/runs B=outputs/rag/runs_hybrid --out docs/results/rag/judge/citation_topic.json

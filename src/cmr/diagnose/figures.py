@@ -66,7 +66,7 @@ def plot_volume_curve(
     case_id: str | None = None,
     two_phase: bool = False,
 ) -> Path:
-    """Plot LV (and optional RV) cavity volume against phase number; mark ED and ES.
+    """Plots LV (and optional RV) cavity volume against phase number; marks ED and ES.
 
     With two_phase=True only the points at the given phases are drawn and no line joins them.
     """
@@ -133,7 +133,7 @@ def plot_volume_curve(
 
 
 def _crop_box(masks: list[np.ndarray], shape: tuple[int, int], margin: float = 0.35) -> tuple[slice, slice]:
-    """Return a square-ish crop around all non-zero mask voxels. Fall back to the full plane."""
+    """Returns a square-ish crop around all non-zero mask voxels. Falls back to the full plane."""
     union = np.zeros(shape, dtype=bool)
     for m in masks:
         union |= np.any(m > 0, axis=2)

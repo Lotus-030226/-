@@ -1,4 +1,4 @@
-"""Tests for de-identification, prompt safety, JSON repair, mapping, client retries, and secret redaction."""
+"""Tests de-identification, prompt safety, JSON repair, mapping, client retries and secret redaction."""
 from __future__ import annotations
 
 import json
@@ -83,7 +83,7 @@ def _sample_case(raw_id: str = "patient101") -> dict[str, Any]:
 
 
 def test_deidentify_strips_wider_labels_and_has_no_case_prefix_shortcut() -> None:
-    """De-identification always hashes case_id (even with case_ prefix) and strips all forbidden keys."""
+    """Checks that de-identification always hashes case_id (even with a case_ prefix) and strips all forbidden keys."""
     raw = _sample_case("patient101")
     anon_id, clean = deidentify_case(raw, salt="test-salt-1")
     assert anon_id.startswith("case_")
@@ -92,7 +92,7 @@ def test_deidentify_strips_wider_labels_and_has_no_case_prefix_shortcut() -> Non
     for key in ('"Group"', '"pathology"', '"disease"', '"target"', '"class"', "dataset_label"):
         assert key not in serialized
 
-    # No case_ prefix shortcut when salt is empty.
+    # With an empty salt, the case_ prefix gives no shortcut.
     tricky = _sample_case("case_patient101_DCM")
     anon2, clean2 = deidentify_case(tricky, salt="")
     assert anon2 != "case_patient101_DCM"
@@ -111,7 +111,7 @@ def test_deidentify_strips_wider_labels_and_has_no_case_prefix_shortcut() -> Non
 
 
 def test_build_messages_rejects_raw_patient_id_and_forbidden_labels() -> None:
-    """build_messages refuses any case with a raw patient ID or forbidden label key."""
+    """Checks that build_messages refuses any case with a raw patient ID or forbidden label key."""
     raw = _sample_case("patient101")
     with pytest.raises(ValueError, match="Forbidden label key|Raw patient"):
         build_messages(raw, input_level="measurements_only")
@@ -128,7 +128,7 @@ def test_build_messages_rejects_raw_patient_id_and_forbidden_labels() -> None:
     with pytest.raises(ValueError, match="Raw patient ID"):
         build_messages(tainted_id, input_level="measurements_only")
 
-    # Planted patient101 inside qc notes must be caught.
+    # The check must catch patient101 planted inside qc notes.
     tainted_qc = json.loads(json.dumps(clean))
     tainted_qc["qc"]["notes"] = "Reviewed cine stack for patient101"
     with pytest.raises(ValueError, match="Raw patient identifier"):
@@ -152,7 +152,7 @@ def test_build_messages_rejects_raw_patient_id_and_forbidden_labels() -> None:
 
 
 def test_prompt_separates_rag_and_non_rag_guideline_language() -> None:
-    """Shared prompt does not mention provided guideline passages; only RAG addendum and block do."""
+    """Checks that the shared prompt does not mention provided guideline passages. Only the RAG addendum and block do."""
     _, clean = deidentify_case(_sample_case(), salt="salt")
     passages = [
         RetrievedPassage(
@@ -183,7 +183,7 @@ def test_prompt_separates_rag_and_non_rag_guideline_language() -> None:
 
 
 def test_json_repair_handles_think_blocks_curly_quotes_and_truncation() -> None:
-    """Parser strips <think>, preserves valid JSON with curly quotes, and separates truncation from refusal."""
+    """Checks that the parser strips <think>, keeps valid JSON with curly quotes and separates truncation from refusal."""
     valid_with_think_and_curly = (
         "<think>Checking LV EF 28.4% and dilated LV.</think>\n```json\n"
         '{"candidates": [{"name": "DCM", '
@@ -204,7 +204,7 @@ def test_json_repair_handles_think_blocks_curly_quotes_and_truncation() -> None:
     repaired = parse_and_repair_json(messy_raw)
     assert repaired.valid_json and repaired.repaired and repaired.schema_valid and not repaired.refused
 
-    # Truncation by max tokens is NOT counted as a refusal.
+    # Truncation by max tokens is not a refusal.
     trunc_raw = '<think>Long reasoning that never finished before max tokens'
     trunc = parse_and_repair_json(trunc_raw, finish_reason="MAX_TOKENS")
     assert not trunc.valid_json and trunc.truncated and not trunc.refused
@@ -213,14 +213,14 @@ def test_json_repair_handles_think_blocks_curly_quotes_and_truncation() -> None:
     trunc2 = parse_and_repair_json(trunc_mid_json, finish_reason="length")
     assert not trunc2.valid_json and trunc2.truncated and not trunc2.refused
 
-    # Genuine refusal is flagged as refused and not truncated.
+    # A genuine refusal is flagged as refused, not truncated.
     refusal_raw = "I'm sorry, I cannot provide a medical diagnosis. Please consult a cardiologist."
     ref = parse_and_repair_json(refusal_raw, finish_reason="STOP")
     assert not ref.valid_json and ref.refused and not ref.truncated
 
 
 def test_normalize_candidate_group_uses_head_diagnosis_and_ignores_modifiers() -> None:
-    """Group mapping reads the head diagnosis by position and ignores normal/without modifiers."""
+    """Groups mapping reads the head diagnosis by position and ignores normal/without modifiers."""
     assert normalize_candidate_group("DCM (normal RV)") == "DCM"
     assert normalize_candidate_group("Dilated cardiomyopathy (normal RV)") == "DCM"
     assert normalize_candidate_group("HCM with normal EF") == "HCM"
@@ -235,20 +235,20 @@ def test_secret_masking_covers_exceptions_exc_info_headers_urls_and_salt(
     caplog: pytest.LogCaptureFixture,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """SecretRedactingFilter masks non-string Exception args, exc_info tracebacks, headers, URLs, and salt."""
+    """Checks that SecretRedactingFilter masks non-string Exception args, exc_info tracebacks, headers, URLs and the salt."""
     salt_secret = "super-secret-salt-value-9999"
     api_secret = "AIzaSy-EXC-SECRET-112233"
     monkeypatch.setenv("CMR_RAG_SALT", salt_secret)
     load_rag_env(use_dotenv=False)
     register_log_secret(api_secret)
 
-    # Verify httpx and httpcore loggers are filtered and set to WARNING.
+    # Verifies that the httpx and httpcore loggers are filtered and set to WARNING.
     for noisy in ("httpx", "httpcore"):
         lgr = logging.getLogger(noisy)
         assert lgr.level >= logging.WARNING
         assert any(isinstance(f, SecretRedactingFilter) for f in lgr.filters)
 
-    # Verify patterns for x-api-key, Authorization, URL userinfo, key= query, and registered salt.
+    # Verifies the patterns for x-api-key, Authorization, URL userinfo, key= query and the registered salt.
     sample = (
         f"x-api-key: {api_secret} Authorization: Basic dXNlcjpwYXNz "
         f"https://alice:hunter2@api.example.com/v1?key=AIzaQuery1234 salt={salt_secret}"
@@ -273,7 +273,7 @@ def test_secret_masking_covers_exceptions_exc_info_headers_urls_and_salt(
 
 
 def test_client_retries_rate_limits_invalid_url_and_model_validation(caplog: pytest.LogCaptureFixture) -> None:
-    """Clients retry 429/503, catch InvalidURL/HTTPError, validate Gemini model names, and redact secrets."""
+    """Checks that clients retry 429 and 503, catch InvalidURL and HTTPError, validate Gemini model names and redact secrets."""
     httpx = pytest.importorskip("httpx")
 
     secret_gemini = "AIzaSy-TEST-SECRET-TOKEN-987654"
@@ -332,7 +332,7 @@ def test_client_retries_rate_limits_invalid_url_and_model_validation(caplog: pyt
             r1 = gclient.generate(safe_prompt, model="gemma-4-26b-a4b-it")
             r2 = gclient.generate(safe_prompt, model="models/gemma-4-26b-a4b-it")
 
-            # Invalid Gemini model names must be rejected before sending a request.
+            # The client must reject invalid Gemini model names before it sends a request.
             for bad_model in ("../secret", "model?key=abc", "foo/bar", "models/foo/bar", ""):
                 with pytest.raises(ValueError, match="Invalid Gemini model name"):
                     gclient.generate(safe_prompt, model=bad_model)
@@ -347,7 +347,7 @@ def test_client_retries_rate_limits_invalid_url_and_model_validation(caplog: pyt
     for rec in caplog.records:
         assert secret_gemini not in rec.getMessage()
 
-    # InvalidURL and generic HTTPError inside _request_json are converted to masked LLMClientError.
+    # _request_json converts InvalidURL and generic HTTPError to a masked LLMClientError.
     with httpx.Client(transport=httpx.MockTransport(lambda req: httpx.Response(200, json={}))) as hc:
         bad_url_client = OpenAICompatClient(
             base_url=f"http://example.com:badport/v1?key={secret_omlx}",
@@ -374,7 +374,7 @@ def test_client_retries_rate_limits_invalid_url_and_model_validation(caplog: pyt
     assert secret_omlx not in str(http_exc.value)
     assert "u:p@" not in str(http_exc.value)
 
-    # Non-retryable 401 error redacts echoed secrets and auth headers.
+    # A non-retryable 401 error redacts echoed secrets and auth headers.
     def omlx_fail_handler(request: Any) -> Any:
         return httpx.Response(
             401,
@@ -400,7 +400,7 @@ def test_clients_enforce_deidentified_prompt_and_presend_scan(
     caplog: pytest.LogCaptureFixture,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Both Gemini and local oMLX clients reject non-DeidentifiedPrompt inputs and abort on leaked patterns."""
+    """Checks that the Gemini and local oMLX clients reject non-DeidentifiedPrompt inputs and abort on leaked patterns."""
     httpx = pytest.importorskip("httpx")
 
     sent_requests: list[str] = []
@@ -440,14 +440,14 @@ def test_clients_enforce_deidentified_prompt_and_presend_scan(
             ),
         ]
 
-        # Raw string, raw dict, and raw case.json path are all rejected by both clients.
+        # Both clients reject a raw string, a raw dict and a raw case.json path.
         for client, model_name in clients:
             for bad_input in ("raw prompt text", raw_case_dict, raw_case_path, str(raw_case_path)):
                 with pytest.raises(ValueError, match="DeidentifiedPrompt"):
                     client.generate(bad_input, model=model_name)  # type: ignore[arg-type]
 
-        # Pre-send scan catches every forbidden pattern in final prompt text on both clients
-        # and logs only the count (never the prompt text or matched secret).
+        # The pre-send scan catches every forbidden pattern in the final prompt text on both clients.
+        # It logs only the count, never the prompt text or the matched secret.
         leak_samples = [
             "Reference note mentions patient101 directly.",
             "Reference note mentions patient 202 with space.",
@@ -477,7 +477,7 @@ def test_clients_enforce_deidentified_prompt_and_presend_scan(
                 with caplog.at_level(logging.INFO, logger="cmr.rag"):
                     with pytest.raises(ValueError, match=r"forbidden match\(es\) detected \(\[REDACTED\]\)") as exc_info:
                         client.generate(prompt_with_leak, model=model_name)
-                # Neither error message nor logs may contain the leaked text or salt.
+                # Neither the error message nor the logs may contain the leaked text or salt.
                 assert leaked_text not in str(exc_info.value)
                 assert salt_val not in str(exc_info.value)
                 assert "patient101" not in str(exc_info.value)
@@ -490,7 +490,7 @@ def test_clients_enforce_deidentified_prompt_and_presend_scan(
 
 
 def test_height_weight_reach_prompt_payload():
-    """User decision 2026-12-02: height and weight stay in the prompt (BSA context)."""
+    """Checks that height and weight stay in the prompt (BSA context)."""
     payload = prepare_case_input(_sample_case(), input_level="measurements_only")
     assert payload["metadata"]["height_cm"] == 175.0
     assert payload["metadata"]["weight_kg"] == 76.0

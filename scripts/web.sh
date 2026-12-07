@@ -66,7 +66,7 @@ stop() {
     echo "not running"
     return 0
   fi
-  # Stop the uv process and its child (the Python server process).
+  # Stops the uv process and its child (the Python server process).
   pkill -TERM -P "$pid" 2>/dev/null || true
   kill -TERM "$pid" 2>/dev/null || true
   for _ in $(seq 1 20); do

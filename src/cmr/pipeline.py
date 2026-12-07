@@ -302,7 +302,7 @@ def analyze_cine(
     orientation_guard: str = "auto",
     strict_phases: bool = True,
 ) -> CineAnalysis:
-    """Load cine input, fix the in-plane orientation, predict all phases, and choose ED and ES.
+    """Loads cine input, fixes the in-plane orientation, predicts all phases, and chooses ED and ES.
 
     ed_frame and es_frame are 1-based hints. orientation_guard is "auto" (on for DICOM, off for
     NIfTI), "on", or "off".
@@ -388,13 +388,16 @@ def predict_case(
     orientation_guard: str = "auto",
     analysis: CineAnalysis | None = None,
 ) -> dict[str, Any]:
-    """Run U-Net -> clinical metrics -> AHA17 -> disease candidates for one case.
+    """Runs U-Net -> clinical metrics -> AHA17 -> disease candidates for one case.
 
     case_ref is an ACDC patient folder or ID, or any cine input (DICOM file, folder, zip, NIfTI).
-    The options series_uid, ed_frame and es_frame (1-based), case_id, height_cm, weight_kg,
-    orientation_guard ("auto", "on", "off") and analysis apply to cine input only.
-    Writes exactly: case.json, clinical_metrics.csv, disease_candidates.csv,
-    aha17.png, mask_overlay.png, and mask.nii.gz under out_dir.
+    These options apply to cine input only:
+    - series_uid, ed_frame and es_frame (1-based), case_id, height_cm, weight_kg
+    - orientation_guard ("auto", "on", "off")
+    - analysis
+    The function writes exactly these files under out_dir:
+    case.json, clinical_metrics.csv, disease_candidates.csv,
+    aha17.png, mask_overlay.png, and mask.nii.gz.
     """
     cfg_device = device_cfg or get_device_config()
     if analysis is None and is_acdc_case(case_ref, acdc_dir):
@@ -612,7 +615,7 @@ def _finish_case(
 
 
 def _extract_checkpoint_run_id(ckpt_path: Path | str | None) -> str | None:
-    """Read optional mlflow_run_id stored inside a checkpoint bundle."""
+    """Reads optional mlflow_run_id stored inside a checkpoint bundle."""
     if ckpt_path is None:
         return None
     try:
@@ -656,7 +659,7 @@ def evaluate_cohort(
     experiment_name: str = "cmr-evaluate",
     model_meta: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Evaluate U-Net, clinical metrics, AHA17, and disease classifier on an ACDC split.
+    """Evaluates U-Net, clinical metrics, AHA17, and disease classifier on an ACDC split.
 
     Writes clinical_metrics.csv, clinical_summary.csv, disease_candidates.csv,
     segmentation_metrics.csv, segmentation_summary.csv, aha_segment_summary.csv,
@@ -921,7 +924,7 @@ def evaluate_cohort(
                     spacing=ed_img.spacing_mm,
                 )
 
-        # Write per-case CSV tables into staging folder.
+        # Writes per-case CSV tables into staging folder.
         seg_fields = [
             "case_id",
             "phase",
@@ -946,7 +949,7 @@ def evaluate_cohort(
         dis_fields = list(dis_rows[0].keys())
         _write_csv(staging_dir / "disease_candidates.csv", dis_fields, dis_rows)
 
-        # Aggregate segmentation summaries (overall and per phase x structure).
+        # Aggregates segmentation summaries (overall and per phase x structure).
         all_dice = [float(r["dice"]) for r in seg_rows if r["dice"] is not None]
         per_volume_dice: dict[str, float | None] = {}
         for struct in ("RV", "MYO", "LV"):
@@ -1326,7 +1329,7 @@ def fit_classifier_pipeline(
     register_alias: str | None = "champion",
     model_name: str = "cmr-disease-rf",
 ) -> dict[str, Any]:
-    """Fit G11 disease classifier on ACDC training GT masks and save via joblib."""
+    """Fits G11 disease classifier on ACDC training GT masks and saves via joblib."""
     out_file = Path(out_path)
     if out_file.exists() and not overwrite:
         raise FileExistsError(

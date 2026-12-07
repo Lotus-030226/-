@@ -32,7 +32,7 @@ def dice_from_confusion(cm: np.ndarray) -> dict[str, float | None]:
 
 
 def load_excluded_cases(path: Path | str) -> list[str]:
-    """Read case ids from an extra_cases.json file or a run directory that contains it."""
+    """Reads case ids from an extra_cases.json file or a run directory that contains it."""
     p = Path(path)
     if p.is_dir():
         p = p / "extra_cases.json"
@@ -62,7 +62,7 @@ def evaluate_extra_source(
     batch_size: int = 32,
     exclude_cases_from: Path | str | None = None,
 ) -> dict[str, Any]:
-    """Predict the slices of one vendor subset and write global, per-class and per-case Dice."""
+    """Predicts the slices of one vendor subset and writes global, per-class and per-case Dice."""
     cfg = get_device_config(device)
     model, bundle = load_checkpoint(checkpoint, device=cfg.device)
     slice_context = int((bundle.get("config") or {}).get("slice_context", 1))

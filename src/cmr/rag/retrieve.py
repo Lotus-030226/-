@@ -1,9 +1,8 @@
-"""Candidate-aware retrieval: multi-query, BM25 hybrid, filters, optional reranker.
+"""Retrieves candidate-aware passages: multi-query, BM25 hybrid, filters and an optional reranker.
 
-The module keeps the old ``VectorIndex.query`` path unchanged. It adds a second path that
-fuses several ranked lists by reciprocal rank fusion (RRF). All query text comes from fixed
-templates in ``configs/rag_queries.yaml`` plus the old measurement query. No case value or id
-enters a template query.
+The module adds a second path next to the ``VectorIndex.query`` path. It fuses several ranked lists by reciprocal rank fusion (RRF).
+All query text comes from fixed templates in ``configs/rag_queries.yaml`` plus the measurement query.
+No case value or id enters a template query.
 """
 from __future__ import annotations
 
@@ -52,7 +51,7 @@ Reranker = Callable[[str, Sequence[str]], Sequence[float]]
 
 @dataclass
 class RetrievalConfig:
-    """Retrieval strategy flags, limits and query templates."""
+    """Holds retrieval strategy flags, limits and query templates."""
 
     multi_query: bool = True
     hybrid_bm25: bool = True
@@ -67,14 +66,14 @@ class RetrievalConfig:
     rerank_pool: int = 20
     weights: dict[str, float] = field(default_factory=lambda: dict(DEFAULT_WEIGHTS))
     thresholds: dict[str, float] = field(default_factory=lambda: dict(DEFAULT_THRESHOLDS))
-    # None means: read the templates from the default yaml file when needed.
+    # None means the code reads the templates from the default yaml file when needed.
     candidate_queries: dict[str, list[str]] | None = None
     finding_queries: dict[str, list[str]] | None = None
     pair_queries: dict[str, list[str]] | None = None
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> "RetrievalConfig":
-        """Build a config from a parsed yaml mapping. Unknown keys raise ValueError."""
+        """Builds a config from a parsed yaml mapping. Raises ValueError for unknown keys."""
         allowed = {f.name for f in fields(cls)}
         flat: dict[str, Any] = {}
         strategy = data.get("strategy") or {}
@@ -99,7 +98,7 @@ class RetrievalConfig:
 
     @classmethod
     def from_yaml(cls, path: Path | str | None = None) -> "RetrievalConfig":
-        """Load a config from configs/rag_queries.yaml (or a given path)."""
+        """Loads a config from configs/rag_queries.yaml (or a given path)."""
         cfg_path = Path(path) if path is not None else DEFAULT_QUERIES_CONFIG
         data = yaml.safe_load(cfg_path.read_text(encoding="utf-8")) or {}
         if not isinstance(data, dict):
@@ -107,14 +106,14 @@ class RetrievalConfig:
         return cls.from_dict(data)
 
     def with_changes(self, **changes: Any) -> "RetrievalConfig":
-        """Return a copy with some fields replaced."""
+        """Returns a copy with some fields replaced."""
         from dataclasses import replace
 
         return replace(self, **changes)
 
 
 def load_retrieval_config(path: Path | str | None = None) -> RetrievalConfig:
-    """Load the retrieval config. Same as RetrievalConfig.from_yaml."""
+    """Loads the retrieval config. Same as RetrievalConfig.from_yaml."""
     return RetrievalConfig.from_yaml(path)
 
 
@@ -122,7 +121,7 @@ _DEFAULT_TEMPLATES: dict[str, dict[str, list[str]]] | None = None
 
 
 def _templates(cfg: RetrievalConfig) -> dict[str, dict[str, list[str]]]:
-    """Return candidate, finding and pair templates, falling back to the default yaml."""
+    """Returns candidate, finding and pair templates, falling back to the default yaml."""
     global _DEFAULT_TEMPLATES
     if cfg.candidate_queries is not None and cfg.finding_queries is not None and cfg.pair_queries is not None:
         return {
@@ -155,12 +154,12 @@ _BM25_STOP = frozenset(
 
 
 def tokenize(text: str) -> list[str]:
-    """Lower-case word tokens. Numbers and symbols such as lvef, >=, % stay as tokens."""
+    """Returns lower-case word tokens. Numbers and symbols such as lvef, >=, % stay as tokens."""
     return [t for t in _TOKEN_RE.findall(str(text).lower()) if t not in _BM25_STOP]
 
 
 class BM25:
-    """Okapi BM25 over a fixed list of documents."""
+    """Scores documents with Okapi BM25 over a fixed list of documents."""
 
     def __init__(self, documents: Sequence[str], *, k1: float = 1.5, b: float = 0.75) -> None:
         self.k1 = float(k1)
@@ -184,7 +183,7 @@ class BM25:
         }
 
     def scores(self, query: str) -> list[float]:
-        """Return one BM25 score per document, in document order."""
+        """Returns one BM25 score per document, in document order."""
         out = [0.0] * self.n_docs
         q_tokens = set(tokenize(query))
         for tok in q_tokens:
@@ -206,10 +205,10 @@ def rrf_fuse(
     weights: Sequence[float] | None = None,
     rrf_k: int = 60,
 ) -> list[tuple[str, float]]:
-    """Fuse ranked id lists by reciprocal rank fusion.
+    """Fuses ranked id lists by reciprocal rank fusion.
 
     Score = sum of weight / (rrf_k + rank), rank starting at 1. An id appears once per list.
-    Ties break by id so the order is deterministic.
+    Ties break by id, so the order is deterministic.
     """
     if weights is not None and len(weights) != len(ranked_lists):
         raise ValueError("weights and ranked_lists must have the same length")
@@ -240,11 +239,13 @@ _FUNCTION_WORDS = frozenset(
 
 
 def is_abbreviation_passage(text: str) -> bool:
-    """Return True when a passage is mostly 'ACRONYM expansion' pairs (a glossary).
+    """Returns True when a passage is mostly 'ACRONYM expansion' pairs (a glossary).
 
-    Conservative rule. All of these must hold: at least 20 tokens; acronyms are at least 12
-    percent of the tokens; at most 2 percent of the tokens are verbs or function words such as
-    'is', 'should', 'patients'; at most 4 percent of the tokens end a sentence.
+    The rule is conservative. All of these must hold:
+    - at least 20 tokens;
+    - acronyms are at least 12 percent of the tokens;
+    - at most 2 percent of the tokens are verbs or function words such as 'is', 'should', 'patients';
+    - at most 4 percent of the tokens end a sentence.
     """
     tokens = re.findall(r"\S+", str(text))
     n = len(tokens)
@@ -267,7 +268,7 @@ def is_abbreviation_passage(text: str) -> bool:
 
 
 class _IndexView:
-    """Cached BM25 model and abbreviation flags for one index."""
+    """Holds the cached BM25 model and abbreviation flags for one index."""
 
     def __init__(self, index: VectorIndex) -> None:
         self.passages = index.get_all_passages()
@@ -299,7 +300,7 @@ def _view(index: VectorIndex) -> _IndexView:
 
 
 def clear_retrieval_cache() -> None:
-    """Drop all cached BM25 models."""
+    """Drops all cached BM25 models."""
     _VIEW_CACHE.clear()
 
 
@@ -320,7 +321,7 @@ def _norm_code(value: Any) -> str | None:
 
 
 def top_candidates(case: Mapping[str, Any]) -> tuple[list[str], float | None]:
-    """Return up to two candidate codes and the top margin from the classifier block."""
+    """Returns up to two candidate codes and the top margin from the classifier block."""
     dc = case.get("disease_candidates")
     if not isinstance(dc, Mapping):
         return [], None
@@ -366,7 +367,7 @@ def _sex_of(case: Mapping[str, Any]) -> str | None:
 
 
 def abnormal_findings(case: Mapping[str, Any], cfg: RetrievalConfig) -> list[str]:
-    """Return finding keys (see FINDING_KEYS) for abnormal measurements. No values are returned."""
+    """Returns finding keys (see FINDING_KEYS) for abnormal measurements. No values are returned."""
     th = {**DEFAULT_THRESHOLDS, **cfg.thresholds}
     keys: list[str] = []
     case_d = dict(case)
@@ -394,7 +395,7 @@ def abnormal_findings(case: Mapping[str, Any], cfg: RetrievalConfig) -> list[str
 
 
 def build_queries(case: Mapping[str, Any], cfg: RetrievalConfig | None = None) -> list[tuple[str, str]]:
-    """Return (query_text, tag) pairs. The first is the baseline measurement query.
+    """Returns (query_text, tag) pairs. The first is the baseline measurement query.
 
     Tags: 'baseline', 'cand1:<CODE>', 'cand2:<CODE>', 'finding:<key>', 'pair:<A>|<B>'.
     Template queries are fixed text. The case only picks which templates run.
@@ -428,7 +429,7 @@ def build_queries(case: Mapping[str, Any], cfg: RetrievalConfig | None = None) -
 
 
 def query_weight(tag: str, cfg: RetrievalConfig) -> float:
-    """Return the RRF weight for a query tag."""
+    """Returns the RRF weight for a query tag."""
     kind = tag.split(":", 1)[0]
     return float(cfg.weights.get(kind, 1.0))
 
@@ -441,7 +442,7 @@ _RERANKER_CACHE: dict[tuple[str, str], Reranker | None] = {}
 
 
 def load_reranker(model_name: str, device: str = "cpu") -> Reranker | None:
-    """Load a cross-encoder lazily. Return None (with a warning) when it is unavailable."""
+    """Loads a cross-encoder lazily. Returns None (with a warning) when it is unavailable."""
     key = (model_name, device)
     if key in _RERANKER_CACHE:
         return _RERANKER_CACHE[key]
@@ -510,7 +511,7 @@ def _rank_lists(
     drop: set[str],
     mode: str,
 ) -> tuple[list[list[str]], dict[str, RetrievedPassage]]:
-    """Return the ranked id lists for one query and a lookup of dense passages."""
+    """Returns the ranked id lists for one query and a lookup of dense passages."""
     lookup: dict[str, RetrievedPassage] = {}
     lists: list[list[str]] = []
     if mode in ("dense", "hybrid"):
@@ -532,7 +533,7 @@ def retrieve_query(
     top_k: int | None = None,
     reranker: Reranker | None = None,
 ) -> list[RetrievedPassage]:
-    """Retrieve for one free-text query (used for gold questions).
+    """Retrieves for one free-text query (used for gold questions).
 
     mode is 'dense', 'bm25' or 'hybrid'; default follows cfg.hybrid_bm25. Filters from cfg apply.
     """
@@ -600,10 +601,9 @@ def retrieve_multi(
     *,
     top_k: int | None = None,
 ) -> tuple[list[RetrievedPassage], dict[str, Any]]:
-    """Fuse ready-made queries by RRF. Each query is (text, tag, mode); mode is 'dense' or 'hybrid'.
+    """Fuses ready-made queries by RRF. Each query is (text, tag, mode). mode is 'dense' or 'hybrid'.
 
-    Filters and weights come from cfg (the weight is chosen by the tag prefix). The trace holds
-    tags and passage ids only, no query text.
+    Filters and weights come from cfg (the tag prefix picks the weight). The trace holds tags and passage ids only, no query text.
     """
     cfg = cfg or RetrievalConfig()
     k = int(top_k if top_k is not None else cfg.top_k)
@@ -633,7 +633,7 @@ def retrieve_for_case(
     *,
     reranker: Reranker | None = None,
 ) -> tuple[list[RetrievedPassage], dict[str, Any]]:
-    """Retrieve guideline passages for one case. Return (passages, trace).
+    """Retrieves guideline passages for one case. Returns (passages, trace).
 
     The trace holds the queries (fixed text), tags, strategy flags and whether reranking ran.
     It holds no case value and no case id.

@@ -1,4 +1,4 @@
-"""Statistical comparison of runs and seed groups on per-sample score tables."""
+"""Compares runs and seed groups statistically on per-sample score tables."""
 from __future__ import annotations
 
 import csv
@@ -23,7 +23,7 @@ def bootstrap_diff_ci(
     alpha: float = 0.05,
     seed: int = 42,
 ) -> tuple[float | None, float | None]:
-    """Compute paired bootstrap confidence interval of mean(b - a) with isolated RNG."""
+    """Computes paired bootstrap confidence interval of mean(b - a) with isolated RNG."""
     arr_a = np.asarray(a, dtype=float)
     arr_b = np.asarray(b, dtype=float)
     if arr_a.shape != arr_b.shape or arr_a.ndim != 1 or len(arr_a) < 2:
@@ -47,7 +47,7 @@ def paired_wilcoxon_comparison(
     alpha: float = 0.05,
     seed: int = 42,
 ) -> dict[str, Any]:
-    """Run paired Wilcoxon signed-rank test and bootstrap 95% CI on aligned sample scores."""
+    """Runs paired Wilcoxon signed-rank test and bootstrap 95% CI on aligned sample scores."""
     shared_ids = sorted(set(scores_a) & set(scores_b))
     a_vals: list[float] = []
     b_vals: list[float] = []
@@ -141,7 +141,7 @@ def compare_score_tables(
     n_boot: int = 2000,
     seed: int = 42,
 ) -> list[dict[str, Any]]:
-    """Compare two per-sample score tables using paired Wilcoxon and bootstrap 95% CI."""
+    """Compares two per-sample score tables using paired Wilcoxon and bootstrap 95% CI."""
     strata: list[tuple[str, Sequence[dict[str, Any]], Sequence[dict[str, Any]]]] = [
         ("overall", rows_a, rows_b)
     ]
@@ -191,7 +191,7 @@ def _average_sample_tables(
     metric_cols: Sequence[str],
     group_col: str | None = None,
 ) -> list[dict[str, Any]]:
-    """Average per-sample score rows across repeated seeds for each sample ID."""
+    """Averages per-sample score rows across repeated seeds for each sample ID."""
     if not tables:
         return []
     if len(tables) == 1:
@@ -234,7 +234,7 @@ def _load_reference(
     group_col: str | None = None,
     tag_prefix: str = "exp",
 ) -> dict[str, Any]:
-    """Load run metrics, split info, and per-sample score rows from path, run ID, or group."""
+    """Loads run metrics, split info, and per-sample score rows from path, run ID, or group."""
     candidate = Path(ref)
     if candidate.is_file() and candidate.suffix.lower() == ".csv":
         rows = _read_csv_rows(candidate)
@@ -276,7 +276,7 @@ def _load_reference(
             "score_rows": rows,
         }
 
-    # Resolve via MLflow (run ID, group tag, or run name).
+    # Resolves via MLflow (run ID, group tag, or run name).
     from mlflow.tracking import MlflowClient
 
     target = resolve_tracking_uri(
@@ -394,7 +394,7 @@ def compare_runs_or_groups(
     n_boot: int = 2000,
     seed: int = 42,
 ) -> dict[str, Any]:
-    """Compare two runs, directories, CSV files, or seed groups with paired tests."""
+    """Compares two runs, directories, CSV files, or seed groups with paired tests."""
     loaded_a = _load_reference(
         ref_a,
         tracking_uri=tracking_uri,
@@ -526,7 +526,7 @@ def _fmt(val: float | None, digits: int = 4) -> str:
 
 
 def format_comparison_markdown(result: dict[str, Any]) -> str:
-    """Format a compare_runs_or_groups result as a Markdown report."""
+    """Formats a compare_runs_or_groups result as a Markdown report."""
     la = result["ref_a"]["label"]
     lb = result["ref_b"]["label"]
     lines: list[str] = [f"# Comparison: {la} vs {lb}", ""]

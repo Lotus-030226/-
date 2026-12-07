@@ -1,4 +1,4 @@
-"""Fault-tolerant MLflow logging wrapper and Model Registry artifact resolver."""
+"""Wraps MLflow logging so failures never stop a run, and resolves Model Registry artifacts."""
 from __future__ import annotations
 
 import json
@@ -27,7 +27,7 @@ def configure_system_metrics(
     *,
     sampling_interval: float = 5.0,
 ) -> bool:
-    """Configure MLflow system metrics logging flag and sampling interval safely."""
+    """Configures MLflow system metrics logging flag and sampling interval safely."""
     try:
         import mlflow
 
@@ -51,7 +51,7 @@ def configure_system_metrics(
 
 
 class SafeTracker:
-    """Wrap MLflow client calls so tracking failures never interrupt a run."""
+    """Wraps MLflow client calls so tracking failures never interrupt a run."""
 
     def __init__(
         self,
@@ -159,7 +159,7 @@ class SafeTracker:
             self._system_monitor = None
 
     def start(self) -> SafeTracker:
-        """Resolve backend URI and open an MLflow run without raising on failure."""
+        """Resolves backend URI and opens an MLflow run without raising on failure."""
         if not self.enabled or self._run_id is not None:
             return self
         try:
@@ -218,7 +218,7 @@ class SafeTracker:
         self.end(status=status)
 
     def end(self, status: str = "FINISHED") -> None:
-        """Terminate the MLflow run safely."""
+        """Terminates the MLflow run safely."""
         if self._ended:
             return
         self._ended = True
@@ -231,7 +231,7 @@ class SafeTracker:
             self._warn("end", exc)
 
     def log_params(self, params: dict[str, Any], *, flatten: bool = True) -> None:
-        """Log run parameters safely in batches."""
+        """Logs run parameters safely in batches."""
         if not self.active or not params:
             return
         try:
@@ -247,7 +247,7 @@ class SafeTracker:
             self._warn("log_params", exc)
 
     def set_tags(self, tags: dict[str, Any]) -> None:
-        """Set run tags safely in batches."""
+        """Sets run tags safely in batches."""
         if not self.active or not tags:
             return
         try:
@@ -260,7 +260,7 @@ class SafeTracker:
             self._warn("set_tags", exc)
 
     def log_metrics(self, metrics: dict[str, float | int | None], step: int | None = None) -> None:
-        """Log finite numeric metrics safely. None and NaN values are skipped."""
+        """Logs finite numeric metrics safely. None and NaN values are skipped."""
         if not self.active or not metrics:
             return
         try:
@@ -282,11 +282,11 @@ class SafeTracker:
             self._warn("log_metrics", exc)
 
     def log_metric(self, key: str, value: float | int | None, step: int | None = None) -> None:
-        """Log one finite numeric metric safely."""
+        """Logs one finite numeric metric safely."""
         self.log_metrics({key: value}, step=step)
 
     def log_artifact(self, local_path: Path | str, artifact_path: str | None = None) -> None:
-        """Log one local file as an MLflow artifact safely."""
+        """Logs one local file as an MLflow artifact safely."""
         if not self.active:
             return
         path = Path(local_path)
@@ -298,7 +298,7 @@ class SafeTracker:
             self._warn(f"log_artifact({path.name})", exc)
 
     def log_artifacts(self, local_dir: Path | str, artifact_path: str | None = None) -> None:
-        """Log a local directory recursively as MLflow artifacts safely."""
+        """Logs a local directory recursively as MLflow artifacts safely."""
         if not self.active:
             return
         folder = Path(local_dir)
@@ -310,7 +310,7 @@ class SafeTracker:
             self._warn(f"log_artifacts({folder.name})", exc)
 
     def log_dict(self, payload: dict[str, Any], artifact_file: str) -> None:
-        """Serialize a mapping to JSON and log it as an artifact safely."""
+        """Serializes a mapping to JSON and logs it as an artifact safely."""
         if not self.active:
             return
         try:
@@ -334,7 +334,7 @@ class SafeTracker:
         artifact_path: str = "model",
         alias: str | None = "champion",
     ) -> str | None:
-        """Upload a model file artifact, register a model version, and set an optional alias."""
+        """Uploads a model file artifact, registers a model version, and sets an optional alias."""
         if not self.active:
             return None
         path = Path(local_path)
@@ -386,7 +386,7 @@ _SAFE_CACHE_PART_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 
 
 def _safe_cache_subdir(base_cache: Path, name: str) -> Path:
-    """Create a validated cache subdirectory strictly inside base_cache."""
+    """Creates a validated cache subdirectory strictly inside base_cache."""
     root = base_cache.resolve()
     if (
         not name
@@ -422,7 +422,7 @@ def resolve_model_uri(
     filename_suffixes: Sequence[str] | None = None,
     cache_dir: Path | str | None = None,
 ) -> tuple[Path, dict[str, Any]]:
-    """Resolve a local path, models:/name@alias, models:/name/ver, or runs:/id/path."""
+    """Resolves a local path, models:/name@alias, models:/name/ver, or runs:/id/path."""
     raw = str(uri_or_path).strip()
     if not raw.startswith(("models:/", "runs:/")):
         path = Path(raw)

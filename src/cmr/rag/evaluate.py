@@ -1,4 +1,4 @@
-"""Evaluation metrics for RAG arms: agreement, McNemar, number consistency, citations, retrieval, ops."""
+"""Computes evaluation metrics for RAG arms: agreement, McNemar, number consistency, citations, retrieval and ops."""
 from __future__ import annotations
 
 import csv
@@ -47,7 +47,7 @@ _METRIC_KV_RE = re.compile(r"^\s*([a-z][a-z0-9_]+)\s*[:=]\s*(.+)$", re.IGNORECAS
 
 
 def _normalize_text(text: str) -> str:
-    """Normalize text for verbatim quote matching, joining hyphenated line breaks."""
+    """Normalizes text for verbatim quote matching, joining hyphenated line breaks."""
     cleaned = str(text).replace("\u00ad", "")
     cleaned = re.sub(r"([A-Za-z])-\s*\n\s*([a-z])", r"\1\2", cleaned)
     cleaned = re.sub(r"([A-Za-z])-\s+([a-z])", r"\1\2", cleaned)
@@ -70,10 +70,10 @@ def _is_year_token(num_str: str) -> bool:
 
 
 def _extract_case_metric_map(case: dict[str, Any]) -> dict[str, list[float]]:
-    """Build a per-metric numeric lookup from clinical_metrics fields sent to the prompt.
+    """Builds a per-metric numeric lookup from clinical_metrics fields sent to the prompt.
 
-    A missing metric (value None) maps to an empty list. Then any number given
-    for it is unsupported, and the check never falls back to other case numbers.
+    A missing metric (value None) maps to an empty list. Then any number given for it is unsupported.
+    The check never falls back to other case numbers.
     """
     metric_map: dict[str, list[float]] = {}
     for name, entry in (case.get("clinical_metrics") or {}).items():
@@ -97,7 +97,7 @@ def _extract_case_metric_map(case: dict[str, Any]) -> dict[str, list[float]]:
 
 
 def extract_case_numbers(case: dict[str, Any], *, include_classifier: bool = False) -> list[float]:
-    """Collect numeric values from the prompt-exposed case fields only."""
+    """Collects numeric values from the prompt-exposed case fields only."""
     numbers: list[float] = []
 
     def add(val: Any) -> None:
@@ -121,7 +121,7 @@ def extract_case_numbers(case: dict[str, Any], *, include_classifier: bool = Fal
         else:
             add(entry)
 
-    # Include only the compacted AHA17 fields passed to the prompt.
+    # Includes only the compacted AHA17 fields passed to the prompt.
     for row in case.get("aha17") or []:
         if not isinstance(row, dict):
             continue
@@ -200,7 +200,7 @@ def check_number_consistency(
     allowed_context_numbers: Sequence[float] = (),
     min_abs_tol: float = 0.05,
 ) -> dict[str, Any]:
-    """Check every number in case_evidence, rationale, caveats, and suggested_followups against case and corpus."""
+    """Checks every number in case_evidence, rationale, caveats, and suggested_followups against case and corpus."""
     if not isinstance(parsed_report, dict):
         return {
             "total_numbers": 0,
@@ -303,7 +303,7 @@ def check_number_consistency(
 
 
 def _parse_rag_citation_item(item: Any) -> tuple[list[str], str | None]:
-    """Extract all passage IDs (excluding ':') and an optional linked quote from a citation item."""
+    """Extracts all passage IDs (excluding ':') and an optional linked quote from a citation item."""
     if isinstance(item, dict):
         raw_ids: list[str] = []
         if isinstance(item.get("passage_ids"), list):
@@ -347,7 +347,7 @@ def check_rag_citations(
     retrieved_passage_ids: Sequence[str],
     passage_lookup: Mapping[str, Passage],
 ) -> dict[str, Any]:
-    """Verify RAG citations: cited passage IDs exist in retrieved set and linked quotes occur in them."""
+    """Verifies RAG citations: cited passage IDs exist in retrieved set and linked quotes occur in them."""
     if not isinstance(parsed_report, dict):
         return {
             "total_citations": 0,
@@ -397,8 +397,8 @@ def check_rag_citations(
                     )
                     continue
 
-                # For several IDs with one quote, the quote must occur in at least
-                # one cited passage. Otherwise no ID of this item is valid.
+                # For several IDs with one quote, the quote must occur in at least one cited passage.
+                # Otherwise no ID of this item is valid.
                 multi_quote_ok = True
                 multi_quote_pid: str | None = None
                 norm_multi_quote = _normalize_text(inline_quote) if (inline_quote and len(pids) > 1) else ""
@@ -488,7 +488,7 @@ def check_rag_citations(
                         }
                     )
 
-            # Check rationale quotes only when explicitly linked to a passage ID token next to the quote.
+            # Checks rationale quotes only when a passage ID token next to the quote links them.
             rationale = str(cand.get("rationale") or "")
             for match in _LINKED_RATIONALE_QUOTE_RE.finditer(rationale):
                 quoted = match.group(1).strip()
@@ -534,7 +534,7 @@ def check_non_rag_citations(
     vector_index: VectorIndex | None,
     similarity_threshold: float = 0.55,
 ) -> dict[str, Any]:
-    """Match free-text non-RAG guideline citations against the corpus above a similarity threshold."""
+    """Matches free-text non-RAG guideline citations against the corpus above a similarity threshold."""
     if not isinstance(parsed_report, dict):
         return {
             "total_citations": 0,
@@ -605,7 +605,7 @@ def evaluate_retrieval(
     *,
     k: int = 3,
 ) -> dict[str, Any]:
-    """Evaluate Recall@k and MRR@k on a gold set of questions tied to corpus passages."""
+    """Evaluates Recall@k and MRR@k on a gold set of questions tied to corpus passages."""
     if not gold_questions:
         return {"k": int(k), "n_questions": 0, "recall_at_k": None, "mrr_at_k": None, "per_question": []}
 
@@ -665,7 +665,7 @@ def _validate_ci_params(n_boot: int, alpha: float) -> tuple[int, float]:
 
 
 def wilson_rate_ci(successes: int, n: int, *, alpha: float = 0.05) -> list[float] | None:
-    """Compute a two-sided Wilson score confidence interval for a binomial proportion."""
+    """Computes a two-sided Wilson score confidence interval for a binomial proportion."""
     if isinstance(alpha, bool) or not math.isfinite(float(alpha)) or not (0.0 < float(alpha) < 1.0):
         raise ValueError(f"alpha must satisfy 0 < alpha < 1, got {alpha!r}")
     if n <= 0:
@@ -686,7 +686,7 @@ def bootstrap_rate_ci(
     alpha: float = 0.05,
     seed: int = 42,
 ) -> list[float] | None:
-    """Compute bootstrap percentile CI for a binary rate, using Wilson interval at 0% or 100%."""
+    """Computes bootstrap percentile CI for a binary rate, using Wilson interval at 0% or 100%."""
     boot_n, alpha_f = _validate_ci_params(n_boot, alpha)
     arr = np.asarray([1.0 if x else 0.0 for x in indicators], dtype=float)
     n = len(arr)
@@ -702,7 +702,7 @@ def bootstrap_rate_ci(
 
 
 def holm_correction(p_values: Sequence[float | None]) -> list[float | None]:
-    """Apply Holm-Bonferroni step-down multiple-testing correction to p-values."""
+    """Applies Holm-Bonferroni step-down multiple-testing correction to p-values."""
     out: list[float | None] = [None] * len(p_values)
     indexed = [
         (idx, float(p))
@@ -729,7 +729,7 @@ def mcnemar_test(
     alpha: float = 0.05,
     seed: int = 42,
 ) -> dict[str, Any]:
-    """Run exact two-sided McNemar test and paired bootstrap CI for (rate_b - rate_a)."""
+    """Runs exact two-sided McNemar test and paired bootstrap CI for (rate_b - rate_a)."""
     boot_n, alpha_f = _validate_ci_params(n_boot, alpha)
     arr_a = np.asarray([1 if x else 0 for x in correct_a], dtype=int)
     arr_b = np.asarray([1 if x else 0 for x in correct_b], dtype=int)
@@ -810,7 +810,7 @@ def _extract_candidate_groups(parsed: dict[str, Any] | None) -> list[str | None]
 
 
 def _deduplicate_arm_records(records: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Keep the last record for each anon_id while preserving deterministic order."""
+    """Keeps the last record for each anon_id while preserving deterministic order."""
     by_id: dict[str, dict[str, Any]] = {}
     no_id: list[dict[str, Any]] = []
     for rec in records:
@@ -833,7 +833,7 @@ def evaluate_arm_records(
     n_boot: int = 2000,
     seed: int = 42,
 ) -> dict[str, Any]:
-    """Compute agreement, number consistency, citation validity, and operational stats for one arm run."""
+    """Computes agreement, number consistency, citation validity, and operational stats for one arm run."""
     if not records:
         raise ValueError("Cannot evaluate an empty record list")
 
@@ -859,7 +859,7 @@ def evaluate_arm_records(
             f"RAG arm {arm!r} requires a non-empty passage lookup; pass --index-dir pointing to a built index."
         )
 
-    # Pre-extract corpus numbers once so RAG and non-RAG arms share identical guideline threshold allowance.
+    # Extracts corpus numbers once. RAG and non-RAG arms then share the same guideline threshold allowance.
     corpus_numbers: list[float] = []
     for passage in p_lookup.values():
         for _, val in _extract_numbers_from_text(passage.text, skip_years=True):
@@ -1052,7 +1052,7 @@ def format_summary_markdown(
     paired_tests: Sequence[dict[str, Any]],
     retrieval_eval: dict[str, Any] | None = None,
 ) -> str:
-    """Format a one-page Markdown summary table for the RAG experiment."""
+    """Formats a one-page Markdown summary table for the RAG experiment."""
     lines = [
         "# CMR RAG Experiment Summary",
         "",
@@ -1136,7 +1136,7 @@ def _write_csv(path: Path, fieldnames: list[str], rows: Sequence[dict[str, Any]]
 
 
 def _discover_run_jsonl_files(runs_dir: Path) -> list[Path]:
-    """Discover arm JSONL files inside runs_dir and reject symlinks leaving the root."""
+    """Discovers arm JSONL files inside runs_dir and reject symlinks leaving the root."""
     if not runs_dir.is_dir():
         raise FileNotFoundError(f"Runs directory not found: {runs_dir}")
     resolved_root = runs_dir.resolve()
@@ -1166,7 +1166,7 @@ def evaluate_experiment(
     n_boot: int = 2000,
     seed: int = 42,
 ) -> dict[str, Any]:
-    """Evaluate all arm JSONL files in runs_dir and atomically write JSON, CSV, and Markdown reports."""
+    """Evaluates all arm JSONL files in runs_dir and atomically write JSON, CSV, and Markdown reports."""
     run_files = _discover_run_jsonl_files(Path(runs_dir))
     if not run_files:
         raise FileNotFoundError(f"No arm JSONL files found in {runs_dir}")

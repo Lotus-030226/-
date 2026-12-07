@@ -1,4 +1,4 @@
-"""Shared fixtures for offline RAG tests (no .env reads, no model downloads, no network)."""
+"""Provides shared fixtures for offline RAG tests (no .env reads, no model downloads, no network)."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -12,7 +12,7 @@ def _escape_pdf_text(text: str) -> str:
 
 
 def write_synthetic_pdf(path: Path, pages_lines: list[list[str]]) -> Path:
-    """Write a minimal multi-page PDF readable by pypdf without external dependencies."""
+    """Writes a minimal multi-page PDF readable by pypdf without external dependencies."""
     objects: list[bytes] = []
     objects.append(b"<< /Type /Catalog /Pages 2 0 R >>")
     objects.append(b"")
@@ -75,7 +75,7 @@ def write_synthetic_pdf(path: Path, pages_lines: list[list[str]]) -> Path:
 
 @pytest.fixture(autouse=True)
 def _disable_rag_dotenv(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Prevent RAG tests from reading any local .env file and isolate registered salts."""
+    """Prevents RAG tests from reading any local .env file and isolate registered salts."""
     from cmr.rag import clients as rag_clients
 
     monkeypatch.setenv("CMR_RAG_NO_DOTENV", "1")
@@ -85,5 +85,5 @@ def _disable_rag_dotenv(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture()
 def make_pdf() -> Callable[[Path, list[list[str]]], Path]:
-    """Return a helper that writes synthetic multi-page PDFs for corpus tests."""
+    """Returns a helper that writes synthetic multi-page PDFs for corpus tests."""
     return write_synthetic_pdf

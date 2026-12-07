@@ -13,7 +13,7 @@ SAFE_NAME_RE = re.compile(r"^[A-Za-z0-9_-]+$")
 
 
 def validate_safe_name(value: str, label: str = "name") -> str:
-    """Validate that value is a safe single-segment identifier matching ^[A-Za-z0-9_-]+$."""
+    """Validates that value is a safe single-segment identifier matching ^[A-Za-z0-9_-]+$."""
     if not isinstance(value, str) or not SAFE_NAME_RE.fullmatch(value):
         raise ValueError(
             f"Invalid {label}: {value!r}. Only letters, digits, '_' and '-' are allowed."
@@ -43,7 +43,7 @@ class ProjectPaths:
 
 
 def tracking_root() -> Path:
-    """Return TRACKING_LOCAL_ROOT if set in the environment, else PROJECT_ROOT."""
+    """Returns TRACKING_LOCAL_ROOT if set in the environment, else PROJECT_ROOT."""
     env_root = os.environ.get("TRACKING_LOCAL_ROOT", "").strip()
     if env_root:
         return Path(env_root).resolve()
@@ -51,7 +51,7 @@ def tracking_root() -> Path:
 
 
 def resolve_path(value: str | Path, base: Path = PROJECT_ROOT) -> Path:
-    """Resolve a path value against base if it is relative."""
+    """Resolves a path value against base if it is relative."""
     candidate = Path(value).expanduser()
     if candidate.is_absolute():
         return candidate.resolve()
@@ -64,7 +64,7 @@ def get_paths(
     *,
     use_environ: bool = True,
 ) -> ProjectPaths:
-    """Load .env from the project root and return resolved pathlib.Path values."""
+    """Loads .env from the project root and returns resolved pathlib.Path values."""
     base = Path(root).resolve() if root is not None else PROJECT_ROOT
     env_path = Path(env_file) if env_file is not None else base / ".env"
 

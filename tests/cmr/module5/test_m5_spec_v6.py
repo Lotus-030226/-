@@ -1,4 +1,4 @@
-"""Spec revisions 5 and 6: disease names with codes, the new system conclusion format, free-text limit."""
+"""Tests spec revisions 5 and 6: disease names with codes, the system conclusion format and the free-text limit."""
 from __future__ import annotations
 
 import pytest
@@ -45,7 +45,7 @@ def test_variant_conclusion_lines_have_no_final_period(name):
     "sentence",
     [
         "研究候選為「擴張型心肌病變（DCM）」（非診斷）。",
-        "研究候選為「擴張型心肌病變」（非診斷）。",  # old name
+        "研究候選為「擴張型心肌病變」（非診斷）。",  # plain name without the code
         "研究候選為擴張型心肌病變（DCM）（非診斷）。",
         "疾病分類研究候選：擴張型心肌病變（DCM），非診斷。",
     ],
@@ -63,7 +63,7 @@ def test_other_candidate_in_any_spelling_is_a_contradiction(fixture_input, sente
 
 
 def test_minf_old_and_new_name_match_the_input():
-    data = V.make_variant("minf_candidate")  # new names in the input
+    data = V.make_variant("minf_candidate")  # names with codes in the input
     for text in ("研究候選為「心肌梗塞（MINF）」（非診斷）。", "研究候選為「心肌梗塞後」（非診斷）。"):
         assert check_contradiction(text, data)["ok"]
         assert check_diagnosis(text)["ok"]
@@ -85,7 +85,7 @@ def test_minf_old_and_new_name_match_the_input():
     ],
 )
 def test_contradiction_rule_reads_the_v6_conclusion(name, text, ok):
-    """Rule g: the high/low words of 4.1 are compared with the one-line-per-metric conclusion (4.2)."""
+    """Checks rule g: the high/low words of 4.1 match the one-line-per-metric conclusion (4.2)."""
     data = V.make_variant(name)
     assert check_contradiction(text, data)["ok"] is ok
 
@@ -128,7 +128,7 @@ def test_prompt_asks_for_threshold_words_units_and_no_generic_disease_words(name
     assert "門檻數字只供理解" in PASSAGE_HEADING
 
 
-# --- team answers 2026-12-04 -----------------------------------------------------------------------
+# --- finding lines and QC lines ---------------------------------------------------------------------
 
 
 def test_review_required_is_the_real_model_form_and_example_a_keeps_needs_review():
@@ -170,7 +170,7 @@ def test_finding_line_and_qc_lines_give_no_metric_direction():
     assert status["co"] == "normal" and status["ci"] == "low"
     assert "心輸出量偏低" in data["system_conclusion"]
     assert check_contradiction("LVCO 為 4.2 L/min，在參考範圍內。", data)["ok"]
-    assert not check_contradiction("左心室射出分率 LVEF 為 40.0%，在參考範圍內。", data)["ok"]  # metric line still read
+    assert not check_contradiction("左心室射出分率 LVEF 為 40.0%，在參考範圍內。", data)["ok"]  # the check still reads the metric line
     # Only LVCI is low: "心輸出量在參考範圍內" is true for LVCO. LVCI itself must still not be called normal.
     assert check_contradiction("左心室心輸出量在參考範圍內，但心臟指數偏低。", data)["ok"]
     rv = V.make_variant("blocked_rv")["system_conclusion"]
@@ -201,7 +201,7 @@ def test_classification_states_without_candidate(state, line):
     assert not check_diagnosis("左心室射出分率正常，符合心肌梗塞。")["ok"]
 
 
-# --- defensive inputs (team answer 2026-12-04: LVEF blocked gives assessable=false, never module 5) -----------
+# --- defensive inputs (LVEF blocked gives assessable=false, never module 5) -----------
 
 
 def test_lvef_blocked_input_does_not_crash_and_lvef_is_never_quoted(fake_client_cls, make_factory, index_dir, arms_config):

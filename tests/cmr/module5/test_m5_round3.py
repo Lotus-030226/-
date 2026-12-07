@@ -1,4 +1,4 @@
-"""Number extraction with odd spellings, the disease-name rule in the prompt, and the debug text."""
+"""Tests number extraction with odd spellings, the disease-name rule in the prompt, and the debug text."""
 from __future__ import annotations
 
 import json
@@ -76,14 +76,14 @@ def test_system_prompt_has_the_hard_rule_and_two_pairs():
     assert system.count("不好：") == 2 and system.count("好：") >= 2
     assert "左心室舒張末期容積指數高於參考範圍" in system
     assert "不要使用「肥厚」「變薄」" in system
-    assert "1. 不可以下診斷" in system  # the spec rules are still there
+    assert "1. 不可以下診斷" in system  # the spec rules are there
 
 
 def test_user_prompt_names_the_candidate_once():
     clean, _ = prepare_input(V.make_variant("lv_dilation"))
     text = build_case_text(clean)
     assert "研究候選為「擴張型心肌病變（DCM）」（非診斷）。" in text and "全文只寫一次" in text
-    # The candidate row no longer carries a sentence with the disease name for the model to copy.
+    # The candidate row carries no sentence with the disease name for the model to copy.
     row = text.split("【研究候選對應的說明重點】")[1].split("【撰寫要求")[0]
     assert "擴張型" not in row and "建議說明的量測" in row
 

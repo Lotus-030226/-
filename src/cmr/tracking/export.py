@@ -1,4 +1,4 @@
-"""Generic export utilities for CSV tables, Markdown tables, and static figures."""
+"""Exports CSV tables, Markdown tables, and static figures."""
 from __future__ import annotations
 
 import csv
@@ -65,7 +65,7 @@ def write_csv_table(
     *,
     fieldnames: Sequence[str] | None = None,
 ) -> Path:
-    """Write a list of dicts to CSV, keeping missing values empty."""
+    """Writes a list of dicts to CSV, keeping missing values empty."""
     dest = Path(out_path)
     dest.parent.mkdir(parents=True, exist_ok=True)
     cols = _collect_fieldnames(rows, fieldnames)
@@ -94,7 +94,7 @@ def write_markdown_table(
     fieldnames: Sequence[str] | None = None,
     float_fmt: str = ".4f",
 ) -> Path:
-    """Write a list of dicts to a GitHub-flavored Markdown table."""
+    """Writes a list of dicts to a GitHub-flavored Markdown table."""
     dest = Path(out_path)
     dest.parent.mkdir(parents=True, exist_ok=True)
     cols = _collect_fieldnames(rows, fieldnames)
@@ -119,7 +119,7 @@ def plot_multi_run_curves(
     step_key: str = "epoch",
     title: str = "Training Curves",
 ) -> Path:
-    """Plot multiple runs overlaid across one panel per metric."""
+    """Plots multiple runs overlaid across one panel per metric."""
     dest = Path(out_path)
     dest.parent.mkdir(parents=True, exist_ok=True)
     metric_list = [m for m in metrics if any(m in hist for hist in run_histories.values())]
@@ -165,7 +165,7 @@ def plot_score_boxplot(
     ylabel: str = "Score",
     title: str = "Per-Sample Score Distribution",
 ) -> Path:
-    """Plot side-by-side box plots with overlaid sample points."""
+    """Plots side-by-side box plots with overlaid sample points."""
     dest = Path(out_path)
     dest.parent.mkdir(parents=True, exist_ok=True)
     labels = list(scores_by_label.keys())
@@ -218,7 +218,7 @@ def plot_feature_distributions(
     class_order: Sequence[str] | None = None,
     title: str = "Feature Distribution by Class",
 ) -> Path:
-    """Plot multi-panel feature distributions grouped by class label."""
+    """Plots multi-panel feature distributions grouped by class label."""
     dest = Path(out_path)
     dest.parent.mkdir(parents=True, exist_ok=True)
     if not records or not feature_cols:
@@ -285,7 +285,7 @@ def plot_optuna_history(
     *,
     title: str = "Optimization History",
 ) -> Path:
-    """Plot Optuna trial objective values and running best curve with matplotlib."""
+    """Plots Optuna trial objective values and running best curve with matplotlib."""
     import optuna
 
     dest = Path(out_path)
@@ -327,7 +327,7 @@ def plot_optuna_importance(
     *,
     title: str = "Hyperparameter Importance",
 ) -> Path:
-    """Plot Optuna parameter importances as a horizontal bar chart."""
+    """Plots Optuna parameter importances as a horizontal bar chart."""
     import optuna
 
     dest = Path(out_path)
@@ -366,7 +366,7 @@ _UNSAFE_FILE_CHARS_RE = re.compile(r"[^A-Za-z0-9_-]+")
 
 
 def sanitize_filename_component(name: str, *, fallback: str = "item") -> str:
-    """Convert an arbitrary run or table label into a safe single filename token."""
+    """Converts an arbitrary run or table label into a safe single filename token."""
     cleaned = _UNSAFE_FILE_CHARS_RE.sub("_", str(name)).strip("_")
     return cleaned or fallback
 
@@ -388,7 +388,7 @@ def export_report(
     extra_tables: dict[str, Sequence[dict[str, Any]]] | None = None,
     report_title: str = "Experiment Summary",
 ) -> dict[str, Path]:
-    """Export summary CSV/Markdown tables and static figures into out_dir."""
+    """Exports summary CSV/Markdown tables and static figures into out_dir."""
     dest_dir = Path(out_dir).resolve()
     dest_dir.mkdir(parents=True, exist_ok=True)
     written: dict[str, Path] = {}

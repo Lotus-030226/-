@@ -1,4 +1,4 @@
-"""Regression tests for the independent review (9 items). Each case is a counterexample that passed before."""
+"""Tests the nine items of the independent review. Each case is a counterexample that once passed."""
 from __future__ import annotations
 
 import sys

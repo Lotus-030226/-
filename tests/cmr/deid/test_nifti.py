@@ -1,4 +1,4 @@
-"""Tests for NIfTI header scrubbing and spatial preservation."""
+"""Tests NIfTI header scrubbing and spatial preservation."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -10,7 +10,7 @@ from cmr.deid.nifti import check_nifti_file, deid_nifti_file
 
 
 def test_nifti_scrubs_header_text_and_extensions_and_keeps_geometry(tmp_path: Path) -> None:
-    """Clear text fields and extensions while preserving spacing, affine, and dtype."""
+    """Clears text fields and extensions while preserving spacing, affine, and dtype."""
     data = np.arange(2 * 3 * 4, dtype=np.int16).reshape((2, 3, 4))
     affine = np.array(
         [
@@ -54,7 +54,7 @@ def test_nifti_scrubs_header_text_and_extensions_and_keeps_geometry(tmp_path: Pa
 
 
 def test_check_reads_voxels_and_data_type_field(tmp_path: Path) -> None:
-    """Review 2: check fails on a truncated NIfTI and finds text in data_type."""
+    """Checks that check fails on a truncated NIfTI and finds text in data_type."""
     import pytest
 
     img = nib.Nifti1Image(np.arange(64, dtype=np.int16).reshape((4, 4, 4)), np.eye(4))
@@ -78,7 +78,7 @@ def test_nifti_warnings_are_not_printed(
     monkeypatch,
     capsys,
 ) -> None:
-    """Review 2: a nibabel warning with header text does not reach stderr."""
+    """Checks that a nibabel warning with header text does not reach stderr."""
     import warnings
 
     import cmr.deid.nifti as nifti_mod
@@ -102,7 +102,7 @@ def test_nifti_warnings_are_not_printed(
 
 
 def test_nifti2_unused_str_is_checked_and_cleared(tmp_path: Path) -> None:
-    """Review 3: the NIfTI-2 trailing string field is a header text field."""
+    """Checks that the NIfTI-2 trailing string field is a header text field."""
     img = nib.Nifti2Image(np.zeros((2, 2, 2), dtype=np.float32), np.eye(4))
     img.header["unused_str"] = b"JaneDoe8812"
     src = tmp_path / "in.nii"
@@ -116,7 +116,7 @@ def test_nifti2_unused_str_is_checked_and_cleared(tmp_path: Path) -> None:
 
 
 def test_nibabel_child_logger_output_is_hidden(tmp_path: Path, monkeypatch) -> None:
-    """Review 3 suggestion: "nibabel.global" has its own handler; its lines stay hidden."""
+    """Checks that "nibabel.global" has its own handler; its lines stay hidden."""
     import io
     import logging
 
@@ -125,7 +125,7 @@ def test_nibabel_child_logger_output_is_hidden(tmp_path: Path, monkeypatch) -> N
     marker = "NIBLOG5151"
     src = tmp_path / "in.nii"
     nib.save(nib.Nifti1Image(np.zeros((2, 2, 2), dtype=np.float32), np.eye(4)), str(src))
-    # Stand in for the stderr handler that nibabel puts on its child logger.
+    # Replaces the stderr handler that nibabel puts on its child logger.
     stream = io.StringIO()
     child = logging.getLogger("nibabel.global")
     handler = logging.StreamHandler(stream)
@@ -146,7 +146,7 @@ def test_nibabel_child_logger_output_is_hidden(tmp_path: Path, monkeypatch) -> N
 
 
 def test_text_after_a_nul_byte_is_found(tmp_path: Path) -> None:
-    """Review 4 suggestion: "\\x00Jane" in a header text field is a hit."""
+    """Checks that "\\x00Jane" in a header text field is a hit."""
     img = nib.Nifti1Image(np.zeros((2, 2, 2), dtype=np.float32), np.eye(4))
     img.header["descrip"] = b"\x00JaneHidden"
     src = tmp_path / "in.nii"

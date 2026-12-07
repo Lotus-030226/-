@@ -1,4 +1,4 @@
-"""Tests for number consistency, citation checks, stats, resume/dedup, security, and fake-server E2E CLI."""
+"""Tests number consistency, citation checks, stats, resume and dedup, security, and the fake-server E2E CLI."""
 from __future__ import annotations
 
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -100,7 +100,13 @@ def _make_case_payload(
 
 
 def test_number_consistency_scans_all_fields_drops_units_segments_and_handles_empty() -> None:
-    """Number check scans caveats/followups, drops mL/m^2 & segments, excludes unexposed fields, and returns None for 0."""
+    """Checks the number check in these cases.
+
+    - It scans caveats and followups.
+    - It drops mL/m^2 and segments.
+    - It excludes unexposed fields.
+    - It returns None for 0.
+    """
     case = _make_case_payload(
         "case_001",
         lv_ef=28.43,
@@ -132,13 +138,13 @@ def test_number_consistency_scans_all_fields_drops_units_segments_and_handles_em
     assert ok["unsupported_numbers"] == 0
     assert ok["unsupported_rate"] == 0.0
 
-    # Unexposed fields (thickness_ED_mean_mm=12.34, coverage_ratio=1.0, spacing_mm=1.5) must NOT pass.
+    # Unexposed fields (thickness_ED_mean_mm=12.34, coverage_ratio=1.0, spacing_mm=1.5) must not pass.
     unexposed_report = {
         "candidates": [
             {
                 "name": "DCM",
                 "rationale": "Wall thickness mean is 12.34 mm with spacing 1.5 mm.",
-                "case_evidence": ["lv_ef_pct=135.2%"],  # Wrong metric value for lv_ef_pct.
+                "case_evidence": ["lv_ef_pct=135.2%"],  # a wrong metric value for lv_ef_pct
                 "citations": [],
             }
         ],
@@ -151,7 +157,7 @@ def test_number_consistency_scans_all_fields_drops_units_segments_and_handles_em
     assert bad["case_evidence_unsupported"] == 1
     assert bad["text_unsupported"] == 4
 
-    # Empty denominator returns None, never 0.0.
+    # An empty denominator returns None, never 0.0.
     no_numbers_report = {
         "candidates": [{"name": "DCM", "rationale": "Reduced systolic function.", "case_evidence": [], "citations": []}],
         "suggested_followups": ["Clinical correlation."],
@@ -163,7 +169,7 @@ def test_number_consistency_scans_all_fields_drops_units_segments_and_handles_em
 
 
 def test_non_rag_arms_share_corpus_guideline_thresholds() -> None:
-    """Non-RAG arms receive the same guideline threshold numbers from the corpus as RAG arms."""
+    """Checks that non-RAG arms receive the same guideline threshold numbers from the corpus as RAG arms."""
     case = _make_case_payload(
         "case_001",
         lv_ef=28.4,
@@ -223,7 +229,7 @@ def test_non_rag_arms_share_corpus_guideline_thresholds() -> None:
 
 
 def test_citation_checks_parse_colon_quotes_dehyphenate_and_count_uncited(tmp_path: Path) -> None:
-    """RAG citation check handles id: \"quote\", hyphenated wraps, ignores unlinked rationale quotes, and counts uncited."""
+    """Checks that the RAG citation check handles id: "quote" and hyphenated wraps, ignores unlinked rationale quotes and counts uncited items."""
     p1 = Passage(
         passage_id="esc_cm_2023_p001_c00",
         doc_id="esc_cm_2023",
@@ -287,7 +293,7 @@ def test_citation_checks_parse_colon_quotes_dehyphenate_and_count_uncited(tmp_pa
     assert res_fake["candidates_without_citations"] == 1
     assert res_fake["uncited_candidate_rate"] == pytest.approx(0.5)
 
-    # Non-RAG citation check against numpy vector index.
+    # Runs the non-RAG citation check against the numpy vector index.
     embedder = HashingEmbedder(dim=256)
     index = VectorIndex(tmp_path / "idx", embedder=embedder)
     index.upsert_passages([p1, p2])
@@ -312,7 +318,7 @@ def test_citation_checks_parse_colon_quotes_dehyphenate_and_count_uncited(tmp_pa
 
 
 def test_bootstrap_wilson_mcnemar_and_holm_validation() -> None:
-    """Stats validate n_boot/alpha, use Wilson CI at 0%/100%, and apply Holm correction."""
+    """Checks that stats validate n_boot and alpha, use the Wilson CI at 0% and 100%, and apply the Holm correction."""
     with pytest.raises(ValueError, match="n_boot"):
         bootstrap_rate_ci([1, 0, 1], n_boot=0)
     with pytest.raises(ValueError, match="alpha"):
@@ -322,7 +328,7 @@ def test_bootstrap_wilson_mcnemar_and_holm_validation() -> None:
     with pytest.raises(ValueError, match="alpha"):
         mcnemar_test([1, 0], [1, 1], alpha=0.0)
 
-    # 100% and 0% rates produce non-degenerate Wilson intervals.
+    # The rates 100% and 0% give non-degenerate Wilson intervals.
     ci_all_one = bootstrap_rate_ci([1] * 10, n_boot=200, seed=42)
     ci_all_zero = bootstrap_rate_ci([0] * 10, n_boot=200, seed=42)
     assert ci_all_one == wilson_rate_ci(10, 10)
@@ -330,7 +336,7 @@ def test_bootstrap_wilson_mcnemar_and_holm_validation() -> None:
     assert ci_all_one[0] < 1.0 and ci_all_one[1] == pytest.approx(1.0)
     assert ci_all_zero[0] == pytest.approx(0.0) and ci_all_zero[1] > 0.0
 
-    # Holm step-down adjustment.
+    # Holm step-down adjustment
     adj = holm_correction([0.01, 0.04, 0.03, None])
     assert adj[0] == pytest.approx(0.03)
     assert adj[2] == pytest.approx(0.06)
@@ -349,17 +355,22 @@ def test_bootstrap_wilson_mcnemar_and_holm_validation() -> None:
 
 
 def test_raw_folder_rejected_symlinks_rejected_and_local_salt_generated(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """run rejects raw case folder, make_cases rejects external symlinks and creates local salt, removing stale labels."""
+    """Checks the run and make_cases behavior.
+
+    - run rejects a raw case folder.
+    - make_cases rejects external symlinks.
+    - make_cases creates a local salt and removes stale labels.
+    """
     monkeypatch.delenv("CMR_RAG_SALT", raising=False)
     cases_src = tmp_path / "raw_cases"
     p_dir = cases_src / "patient101"
     p_dir.mkdir(parents=True)
     payload = _make_case_payload("patient101", lv_ef=30.0, lv_edvi=130.0, ed_max_mm=8.0, rv_ef=55.0, rv_edvi=75.0, wt_min=35.0, top_cand="DCM")
-    # Remove case_id to confirm make_cases restores it from folder name.
+    # Removes case_id to confirm that make_cases restores it from the folder name.
     del payload["case_id"]
     (p_dir / "case.json").write_text(json.dumps(payload), encoding="utf-8")
 
-    # Raw folder must be rejected by load_cases_jsonl and run_arm.
+    # load_cases_jsonl and run_arm must reject a raw folder.
     with pytest.raises(ValueError, match="de-identified cases.jsonl"):
         load_cases_jsonl(cases_src)
 
@@ -374,14 +385,14 @@ def test_raw_folder_rejected_symlinks_rejected_and_local_salt_generated(tmp_path
     assert salt_file.is_file()
     salt1 = salt_file.read_text(encoding="utf-8").strip()
     assert len(salt1) == 64
-    assert not stale_labels.exists()  # Stale labels.json removed when no label source.
+    assert not stale_labels.exists()  # make_cases removes a stale labels.json when no label source exists.
     assert res1["n_cases"] == 1
 
-    # Second run reuses the exact same salt.
+    # A second run reuses the same salt.
     make_cases(out_dir=out_dir, cases_dir=cases_src, use_dotenv=False)
     assert salt_file.read_text(encoding="utf-8").strip() == salt1
 
-    # Symlink escaping cases_dir must be rejected.
+    # A symlink that escapes cases_dir must fail.
     outside = tmp_path / "outside.json"
     outside.write_text("{}", encoding="utf-8")
     (cases_src / "evil_link.json").symlink_to(outside)
@@ -390,7 +401,7 @@ def test_raw_folder_rejected_symlinks_rejected_and_local_salt_generated(tmp_path
 
 
 def test_resume_cleans_damaged_last_line_and_deduplicates_records(tmp_path: Path) -> None:
-    """run_arm --resume drops damaged last line and stale error rows; evaluate deduplicates by anon_id."""
+    """Checks that run_arm --resume drops a damaged last line and stale error rows, and that evaluate deduplicates by anon_id."""
     cases_jsonl = tmp_path / "cases.jsonl"
     c1 = _make_case_payload("case_aaaa11112222", lv_ef=28.0, lv_edvi=140.0, ed_max_mm=8.0, rv_ef=52.0, rv_edvi=75.0, wt_min=35.0, top_cand="DCM")
     c2 = _make_case_payload("case_bbbb33334444", lv_ef=62.0, lv_edvi=76.0, ed_max_mm=8.2, rv_ef=57.0, rv_edvi=76.0, wt_min=45.0, top_cand="NOR")
@@ -399,7 +410,7 @@ def test_resume_cleans_damaged_last_line_and_deduplicates_records(tmp_path: Path
     runs_dir = tmp_path / "runs"
     runs_dir.mkdir()
     out_jsonl = runs_dir / "A_measurements_only.jsonl"
-    # Pre-seed an error row for case 1, a completed row for case 2, and a damaged truncated last line.
+    # Pre-seeds an error row for case 1, a completed row for case 2 and a damaged truncated last line.
     err_row = {"arm": "A", "input_level": "measurements_only", "rag": False, "anon_id": "case_aaaa11112222", "error": "timeout"}
     ok_row = {
         "arm": "A",
@@ -480,7 +491,7 @@ def test_resume_cleans_damaged_last_line_and_deduplicates_records(tmp_path: Path
     assert res["n_written"] == 1
     assert res["subfolder"] == "4-bit"
 
-    # Rewritten JSONL has exactly 2 clean rows (no error row, no damaged line) and cost is None.
+    # The rewritten JSONL has exactly 2 clean rows (no error row, no damaged line). Cost is None.
     lines = [json.loads(line) for line in out_jsonl.read_text(encoding="utf-8").splitlines() if line.strip()]
     assert len(lines) == 2
     assert {r["anon_id"] for r in lines} == {"case_aaaa11112222", "case_bbbb33334444"}
@@ -489,7 +500,7 @@ def test_resume_cleans_damaged_last_line_and_deduplicates_records(tmp_path: Path
     assert rerun_row["estimated_cost_usd"] is None
     assert rerun_row["subfolder"] == "4-bit"
 
-    # evaluate_arm_records deduplicates duplicate anon_id keeping the last row, and rejects mixed arm/level.
+    # evaluate_arm_records keeps the last row of a duplicate anon_id and rejects mixed arm or level.
     dup_summary = evaluate_arm_records(
         [err_row, ok_row, rerun_row],
         cases_by_id={"case_aaaa11112222": c1, "case_bbbb33334444": c2},
@@ -504,7 +515,7 @@ def test_resume_cleans_damaged_last_line_and_deduplicates_records(tmp_path: Path
     with pytest.raises(ValueError, match="mixed"):
         evaluate_arm_records([ok_row, mixed_row], cases_by_id={"case_bbbb33334444": c2})
 
-    # String 'rag: "false"' in config must raise ValueError.
+    # The string 'rag: "false"' in config must raise ValueError.
     bad_cfg = tmp_path / "bad_arms.yaml"
     bad_cfg.write_text(
         yaml.safe_dump({"arms": {"X": {"provider": "gemini", "model": "m", "rag": "false"}}}),
@@ -515,12 +526,12 @@ def test_resume_cleans_damaged_last_line_and_deduplicates_records(tmp_path: Path
 
 
 def test_evaluate_rejects_run_symlink_escape_and_missing_rag_index(tmp_path: Path) -> None:
-    """evaluate_experiment rejects symlinks leaving runs_dir and errors when a RAG arm has no passage lookup."""
+    """Checks that evaluate_experiment rejects symlinks that leave runs_dir, and errors when a RAG arm has no passage lookup."""
     cases_jsonl = tmp_path / "cases.jsonl"
     c1 = _make_case_payload("case_aaaa11112222", lv_ef=28.0, lv_edvi=140.0, ed_max_mm=8.0, rv_ef=52.0, rv_edvi=75.0, wt_min=35.0, top_cand="DCM")
     cases_jsonl.write_text(json.dumps(c1) + "\n", encoding="utf-8")
 
-    # External symlink in runs_dir must fail.
+    # An external symlink in runs_dir must fail.
     runs_dir = tmp_path / "runs"
     runs_dir.mkdir()
     outside = tmp_path / "outside.jsonl"
@@ -529,7 +540,7 @@ def test_evaluate_rejects_run_symlink_escape_and_missing_rag_index(tmp_path: Pat
     with pytest.raises(ValueError, match="escapes"):
         evaluate_experiment(runs_dir, cases_jsonl, out_dir=tmp_path / "eval")
 
-    # RAG arm evaluated without passage index must fail with ValueError.
+    # A RAG arm evaluated without passage index must fail with ValueError.
     (runs_dir / "escape.jsonl").unlink()
     rag_rec = {
         "arm": "C",
@@ -553,14 +564,14 @@ def test_end_to_end_cli_with_fake_http_server(
     capsys: pytest.CaptureFixture[str],
     make_pdf: Callable[[Path, list[list[str]]], Path],
 ) -> None:
-    """Full CLI flow (build-index, make-cases, list-models, run, resume, evaluate) runs offline against a local fake HTTP server."""
+    """Checks the full CLI flow (build-index, make-cases, list-models, run, resume, evaluate) offline against a local fake HTTP server."""
     pytest.importorskip("pypdf")
     pytest.importorskip("httpx")
 
     secret_gemini = "AIzaSy-E2E-SECRET-GEMINI-5555"
     secret_omlx = "sk-e2e-secret-omlx-6666"
 
-    # 1. Synthetic PDF corpus.
+    # 1. Builds a synthetic PDF corpus.
     corpus_dir = tmp_path / "corpus"
     make_pdf(
         corpus_dir / "esc_cm_2023.pdf",
@@ -594,7 +605,7 @@ def test_end_to_end_cli_with_fake_http_server(
         ]
     ) == 0
 
-    # 2. Synthetic predicted cases + synthetic ACDC Info.cfg labels (one per class).
+    # 2. Builds synthetic predicted cases and synthetic ACDC Info.cfg labels (one per class).
     cases_src = tmp_path / "predicted_cases"
     acdc_dir = tmp_path / "acdc"
     specs = [
@@ -650,7 +661,7 @@ def test_end_to_end_cli_with_fake_http_server(
     assert '"Group"' not in cases_text
     assert len(json.loads(labels_json.read_text(encoding="utf-8"))) == 5
 
-    # 3. Start local fake HTTP server serving both Gemini API and OpenAI-compatible oMLX endpoints.
+    # 3. Starts a local fake HTTP server for the Gemini API and OpenAI-compatible oMLX endpoints.
     request_log: list[dict[str, Any]] = []
 
     def _build_fake_answer(user_text: str) -> str:
@@ -808,7 +819,7 @@ def test_end_to_end_cli_with_fake_http_server(
         monkeypatch.setenv("OMLX_API_KEY", secret_omlx)
         monkeypatch.setenv("OMLX_BASE_URL", f"http://127.0.0.1:{port}/v1")
 
-        # Test cmr rag list-models CLI.
+        # Tests the cmr rag list-models CLI.
         capsys.readouterr()
         assert cli_main(["rag", "list-models", "--provider", "gemini", "--arms-config", str(arms_yaml)]) == 0
         models_out = json.loads(capsys.readouterr().out)
@@ -863,7 +874,7 @@ def test_end_to_end_cli_with_fake_http_server(
             ) == 0
             assert len(request_log) == calls_before_resume
 
-        # 4. Evaluate with gold retrieval questions.
+        # 4. Evaluates with gold retrieval questions.
         gold_path = tmp_path / "gold.json"
         gold_path.write_text(
             json.dumps(
@@ -924,7 +935,7 @@ def test_end_to_end_cli_with_fake_http_server(
     assert "Holm p" in md_text
     assert "## Retrieval Quality" in md_text
 
-    # Confirm no API keys leaked into outputs or logs.
+    # Confirms that no API key leaked into outputs or logs.
     for path in list(runs_dir.glob("*.jsonl")) + [eval_dir / "summary.json", eval_dir / "summary.md"]:
         content = path.read_text(encoding="utf-8")
         assert secret_gemini not in content

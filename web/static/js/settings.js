@@ -67,7 +67,7 @@ function fieldError(id, key, params) {
   if (input) input.setAttribute("aria-invalid", "true");
 }
 
-/* Put a server error next to its field when the field is known; else in the status line. */
+/* Puts a server error next to its field when the field is known; else in the status line. */
 function showServerError(err) {
   const key = err.key, p = err.params || {};
   const label = String(p.label || "");

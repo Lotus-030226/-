@@ -1,4 +1,4 @@
-"""DICOM Basic Application Level Confidentiality Profile de-identification."""
+"""Applies the DICOM Basic Application Level Confidentiality Profile to DICOM files."""
 from __future__ import annotations
 
 from contextlib import contextmanager
@@ -49,7 +49,7 @@ _DICOM_AGE_RE = re.compile(r"^(\d{1,3})([DWMY])$", re.IGNORECASE)
 _PIXEL_KEYWORDS = ("PixelData", "FloatPixelData", "DoubleFloatPixelData")
 _IMAGE_DESCRIPTION_KEYWORDS = ("Rows", "Columns", "BitsAllocated", "PhotometricInterpretation")
 _DEID_VERSION_NAME = "CMR_DEID"
-# Fixed implementation class UID for files that this tool writes (2.25 form).
+# Holds the fixed implementation class UID for files that this tool writes (2.25 form).
 _DEID_IMPLEMENTATION_UID = "2.25.207186350153426116393853339766386412881"
 
 
@@ -64,12 +64,12 @@ def _require_pydicom() -> Any:
 
 
 class DicomIntegrityError(ValueError):
-    """The DICOM file is damaged or pydicom reported a problem."""
+    """Signals a damaged DICOM file or a pydicom problem."""
 
 
 @contextmanager
 def _strict_pydicom(*, relax_reading: bool) -> Iterator[None]:
-    """Record pydicom warnings and log lines, show none, and fail on any of them.
+    """Records pydicom warnings and log lines, shows none, and fails on any of them.
 
     With relax_reading, value validation on read is off: raw files often have long
     values in tags that the scrub removes. Write validation always stays on.
@@ -94,7 +94,7 @@ def _strict_pydicom(*, relax_reading: bool) -> Iterator[None]:
     logger.setLevel(logging.WARNING)
     if relax_reading:
         config.settings.reading_validation_mode = config.IGNORE
-    # Set write validation explicitly: other code in this process can change it.
+    # Sets write validation explicitly: other code in this process can change it.
     config.settings.writing_validation_mode = config.WARN
     try:
         with warnings.catch_warnings(record=True) as caught:
@@ -111,7 +111,7 @@ def _strict_pydicom(*, relax_reading: bool) -> Iterator[None]:
 
 
 def _read_dicom_strict(path: Path) -> Any:
-    """Read a DICOM file and fail closed when the file is truncated or damaged."""
+    """Reads a DICOM file and fails closed when the file is truncated or damaged."""
     pydicom = _require_pydicom()
     size = path.stat().st_size
     with path.open("rb") as handle:
@@ -122,7 +122,7 @@ def _read_dicom_strict(path: Path) -> Any:
     if end != size:
         raise DicomIntegrityError("unread_bytes")
     _verify_raw_lengths(ds, size)
-    # Convert every raw element now, so that parse problems occur inside the strict context.
+    # Converts every raw element now, so that parse problems occur inside the strict context.
     for _ in ds.iterall():
         pass
     _verify_pixel_data(ds)
@@ -130,7 +130,7 @@ def _read_dicom_strict(path: Path) -> Any:
 
 
 def _verify_raw_lengths(ds: Any, size: int) -> None:
-    """Make sure that no element with a defined length ends after the end of the file."""
+    """Makes sure that no element with a defined length ends after the end of the file."""
     from pydicom.dataelem import RawDataElement
 
     for elem in list(ds._dict.values()):
@@ -143,7 +143,7 @@ def _verify_raw_lengths(ds: Any, size: int) -> None:
 
 
 def _is_image(ds: Any) -> bool:
-    """Return True when the dataset describes an image (so it must hold pixel data)."""
+    """Returns True when the dataset describes an image (so it must hold pixel data)."""
     if any(kw in ds for kw in _IMAGE_DESCRIPTION_KEYWORDS):
         return True
     sop_class = str(ds.get("SOPClassUID", "") or "").strip()
@@ -154,7 +154,7 @@ def _is_image(ds: Any) -> bool:
 
 
 def _verify_pixel_data(ds: Any) -> None:
-    """Make sure that an image has pixel data with the length of its description."""
+    """Makes sure that an image has pixel data with the length of its description."""
     present = [kw for kw in _PIXEL_KEYWORDS if kw in ds]
     if not present:
         if _is_image(ds):
@@ -187,7 +187,7 @@ def _verify_pixel_data(ds: Any) -> None:
         raise DicomIntegrityError("missing_pixel_description") from exc
     expected = (rows * cols * samples * bits * frames + 7) // 8
     actual = len(data)
-    # Odd lengths get one pad byte.
+    # Adds one pad byte to odd lengths.
     if actual < expected or actual > expected + 1:
         raise DicomIntegrityError("pixel_data_length_mismatch")
 
@@ -196,7 +196,7 @@ _JPEG_FAMILY_SYNTAX_PREFIX = "1.2.840.10008.1.2.4."
 
 
 def _jpeg_text_segments(frame: bytes) -> int:
-    """Count JPEG or JPEG-LS header segments that can hold text (COM, APPn).
+    """Counts JPEG or JPEG-LS header segments that can hold text (COM, APPn).
 
     Allowed: a plain JFIF APP0 without a thumbnail and an Adobe APP14.
     A header that does not parse counts as one hit (fail closed).
@@ -219,7 +219,7 @@ def _jpeg_text_segments(frame: bytes) -> int:
         if length < 2 or pos + length > len(frame):
             return hits + 1
         if marker == 0xDA:
-            # Skip the entropy-coded data after SOS. A progressive JPEG has more
+            # Skips the entropy-coded data after SOS. A progressive JPEG has more
             # segments (also COM) between scans, so keep reading until EOI.
             pos += length
             while pos + 1 < len(frame):
@@ -242,7 +242,7 @@ def _jpeg_text_segments(frame: bytes) -> int:
 
 
 def _j2k_text_segments(frame: bytes) -> int:
-    """Count JPEG 2000 main header COM segments. A bad header counts as one hit."""
+    """Counts JPEG 2000 main header COM segments. A bad header counts as one hit."""
     hits = 0
     pos = 2
     while pos + 4 <= len(frame):
@@ -261,7 +261,7 @@ def _j2k_text_segments(frame: bytes) -> int:
 
 
 def _pixel_text_segments(ds: Any) -> int:
-    """Count text-capable segments in JPEG-family encapsulated pixel data frames."""
+    """Counts text-capable segments in JPEG-family encapsulated pixel data frames."""
     file_meta = getattr(ds, "file_meta", None)
     syntax = str(getattr(file_meta, "TransferSyntaxUID", "") or "") if file_meta is not None else ""
     if "PixelData" not in ds or not syntax.startswith(_JPEG_FAMILY_SYNTAX_PREFIX):
@@ -287,7 +287,7 @@ def _pixel_text_segments(ds: Any) -> int:
 
 
 def _pixel_bits_outside_stored(ds: Any) -> bool:
-    """Return True when native pixel data has bits set outside BitsStored.
+    """Returns True when native pixel data has bits set outside BitsStored.
 
     Old devices put overlay text in these bits. Signed data may carry the sign there.
     """
@@ -323,12 +323,12 @@ def _pixel_bits_outside_stored(ds: Any) -> bool:
 
 
 def _mapped_uid_ok(value: str) -> bool:
-    """Return True for a UID under the local 2.25 root with digits and dots only."""
+    """Returns True for a UID under the local 2.25 root with digits and dots only."""
     return bool(DICOM_UID_SYNTAX_RE.fullmatch(value)) and value.startswith(UID_ROOT)
 
 
 def _kept_uid_ok(keyword: str, value: str) -> bool:
-    """Return True for a kept UID (class, syntax, scheme) with a standard root."""
+    """Returns True for a kept UID (class, syntax, scheme) with a standard root."""
     roots = DICOM_CODING_SCHEME_UID_ROOTS if keyword == "CodingSchemeUID" else DICOM_KEPT_UID_ROOTS
     return bool(DICOM_UID_SYNTAX_RE.fullmatch(value)) and value.startswith(roots)
 
@@ -345,15 +345,14 @@ def _add_count(counts: dict[str, int], key: str, amount: int = 1) -> None:
         counts[key] = counts.get(key, 0) + amount
 
 
-# Date and time shift.
-# Rules (DICOM 113107, Retain Longitudinal Temporal Information Modified Dates):
+# Shifts dates and times (DICOM 113107, Retain Longitudinal Temporal Information Modified Dates).
 # - A DA + TM pair (XxxDate + XxxTime) and a DT with a time move by the full
 #   timedelta(days=day_shift, seconds=time_shift). The date gets the day carry.
 # - A DA without a TM moves by day_shift plus the "anchor" carry of the
 #   StudyDate + StudyTime pair. Thus StudyDate and an unpaired SeriesDate keep
 #   their day gap.
 # - A TM without a DA moves by time_shift modulo 24 hours.
-# - Fractional seconds stay. A DT time zone offset is removed.
+# - Fractional seconds stay. The shift removes a DT time zone offset.
 
 
 def _parse_da(text: str) -> datetime | None:
@@ -367,7 +366,7 @@ def _parse_da(text: str) -> datetime | None:
 
 
 def _parse_tm(text: str) -> tuple[int, str] | None:
-    """Return (seconds of day, fraction digits) for a TM value, or None."""
+    """Returns (seconds of day, fraction digits) for a TM value, or None."""
     match = _DICOM_TIME_RE.fullmatch(text.strip())
     if not match:
         return None
@@ -385,7 +384,7 @@ def _format_time(moment: datetime, frac: str) -> str:
 
 
 def _shift_da(raw: str, days: int) -> str:
-    """Shift a DICOM DA value (YYYYMMDD) by a number of days."""
+    """Shifts a DICOM DA value (YYYYMMDD) by a number of days."""
     day = _parse_da(raw)
     if day is None:
         return ""
@@ -393,7 +392,7 @@ def _shift_da(raw: str, days: int) -> str:
 
 
 def _shift_tm(raw: str, time_shift: int) -> str:
-    """Shift a TM value without a date by time_shift seconds modulo 24 hours."""
+    """Shifts a TM value without a date by time_shift seconds modulo 24 hours."""
     parsed = _parse_tm(raw)
     if parsed is None:
         return ""
@@ -403,7 +402,7 @@ def _shift_tm(raw: str, time_shift: int) -> str:
 
 
 def _shift_pair(da_raw: str, tm_raw: str, day_shift: int, time_shift: int) -> tuple[str, str] | None:
-    """Shift a DA + TM pair by the full timedelta, with the day carry."""
+    """Shifts a DA + TM pair by the full timedelta, with the day carry."""
     day = _parse_da(da_raw)
     parsed = _parse_tm(tm_raw)
     if day is None or parsed is None:
@@ -414,7 +413,7 @@ def _shift_pair(da_raw: str, tm_raw: str, day_shift: int, time_shift: int) -> tu
 
 
 def _shift_dt(raw: str, day_shift: int, time_shift: int, anchor_carry: int) -> str:
-    """Shift a DT value. With a time: full timedelta. Date only: like an unpaired DA."""
+    """Shifts a DT value. With a time, the shift is the full timedelta. Without a time, it works like an unpaired DA."""
     match = _DICOM_DT_RE.fullmatch(raw.strip())
     if not match:
         return ""
@@ -436,7 +435,7 @@ def _shift_dt(raw: str, day_shift: int, time_shift: int, anchor_carry: int) -> s
 
 
 def _date_time_pairs(ds: Any) -> dict[str, str]:
-    """Map each TM keyword that has a matching DA keyword to that DA keyword."""
+    """Maps each TM keyword that has a matching DA keyword to that DA keyword."""
     pairs: dict[str, str] = {}
     for elem in ds:
         kw = elem.keyword
@@ -449,7 +448,7 @@ def _date_time_pairs(ds: Any) -> dict[str, str]:
 
 
 def _anchor_carry(ds: Any, time_shift: int) -> int:
-    """Return the day carry of the StudyDate + StudyTime pair (0 without the pair)."""
+    """Returns the day carry of the StudyDate + StudyTime pair (0 without the pair)."""
     if "StudyDate" not in ds or "StudyTime" not in ds:
         return 0
     if _parse_da(str(ds.StudyDate or "")) is None:
@@ -461,7 +460,7 @@ def _anchor_carry(ds: Any, time_shift: int) -> int:
 
 
 def _bucket_age(raw: str) -> str | None:
-    """Convert a DICOM AS age value to a decade bucket (e.g. 054Y -> 050Y)."""
+    """Converts a DICOM AS age value to a decade bucket (e.g. 054Y -> 050Y)."""
     match = _DICOM_AGE_RE.fullmatch(raw.strip())
     if not match:
         return None
@@ -480,7 +479,7 @@ def _bucket_age(raw: str) -> str | None:
 
 
 def _apply_multi(value: Any, fn: Any) -> Any:
-    """Apply fn to a scalar value or each item of a DICOM MultiValue."""
+    """Applies fn to a scalar value or each item of a DICOM MultiValue."""
     from pydicom.multival import MultiValue
 
     if isinstance(value, MultiValue):
@@ -489,7 +488,7 @@ def _apply_multi(value: Any, fn: Any) -> Any:
 
 
 def _needs_pixel_text_review(ds: Any) -> bool:
-    """Return True if BurnedInAnnotation is YES or modality is SC/US."""
+    """Returns True if BurnedInAnnotation is YES or modality is SC/US."""
     burned = str(ds.get("BurnedInAnnotation", "")).strip().upper()
     if burned == "YES":
         return True
@@ -502,7 +501,7 @@ def _needs_pixel_text_review(ds: Any) -> bool:
     return False
 
 
-# Element actions. _classify gives one action, and both scrub and check use it.
+# Defines element actions. _classify gives one action. Scrub and check both use it.
 # Actions that start with "remove:" delete the element; the rest names the kind.
 _ACTION_KEEP = "keep"
 # Elements that this tool writes with fixed text. The second scan does not match
@@ -520,7 +519,7 @@ def _is_overlay_or_curve(tag: Any) -> bool:
 
 
 def _vr_parts(vr: str) -> set[str]:
-    """Split an ambiguous VR such as "OB or OW" into its parts."""
+    """Splits an ambiguous VR such as "OB or OW" into its parts."""
     return {part.strip() for part in str(vr).split(" or ") if part.strip()}
 
 
@@ -531,7 +530,7 @@ def _vr_compatible(file_parts: set[str], dict_parts: set[str]) -> bool:
 
 
 def _classify(tag: Any, elem: Any, *, is_top_level: bool) -> str:
-    """Return the allow-list action for one DICOM element (PS3.15 Basic Profile)."""
+    """Returns the allow-list action for one DICOM element (PS3.15 Basic Profile)."""
     from pydicom.datadict import dictionary_VR
 
     if tag.is_private:
@@ -605,8 +604,8 @@ def _scrub_dataset(
     is_top_level: bool,
     counts: dict[str, int],
 ) -> None:
-    """Recursively keep only allow-listed elements and replace identifiers."""
-    # Compute paired DA + TM values first, from the original values.
+    """Keeps only allow-listed elements and replaces identifiers, also inside sequences."""
+    # Computes paired DA + TM values first, from the original values.
     pair_values: dict[str, str] = {}
     for tm_kw, da_kw in _date_time_pairs(ds).items():
         shifted = _shift_pair(str(ds[da_kw].value), str(ds[tm_kw].value), day_shift, time_shift)
@@ -673,7 +672,7 @@ def _scrub_dataset(
                 )
             values = shifted if isinstance(shifted, list) else [shifted]
             if any(v == "" for v in values):
-                # A value that does not parse cannot be shifted: remove it.
+                # Removes a value that does not parse, because the code cannot shift it.
                 del ds[tag]
                 _add_count(counts, "removed_tag")
             else:
@@ -701,7 +700,7 @@ def _scrub_dataset(
 
 
 def _add_deid_markers(ds: Any, *, keep_age_bucket: bool) -> None:
-    """Write PatientIdentityRemoved and DeidentificationMethodCodeSequence."""
+    """Writes PatientIdentityRemoved and DeidentificationMethodCodeSequence."""
     pydicom = _require_pydicom()
     from pydicom.dataset import Dataset
     from pydicom.sequence import Sequence as DicomSequence
@@ -728,7 +727,7 @@ def _add_deid_markers(ds: Any, *, keep_age_bucket: bool) -> None:
 
 
 def _clean_file_meta(ds: Any, tokens: TokenStore, counts: dict[str, int]) -> None:
-    """Keep only allow-listed file meta elements and set fixed implementation values."""
+    """Keeps only allow-listed file meta elements and sets fixed implementation values."""
     file_meta = getattr(ds, "file_meta", None)
     if file_meta is None:
         return
@@ -756,7 +755,7 @@ def _clean_file_meta(ds: Any, tokens: TokenStore, counts: dict[str, int]) -> Non
 
 
 def _format_instance_number(ds: Any) -> str:
-    """Format InstanceNumber as a zero-padded integer string."""
+    """Formats InstanceNumber as a zero-padded integer string."""
     raw = ds.get("InstanceNumber", None)
     try:
         num = int(str(raw).strip())
@@ -768,7 +767,7 @@ def _format_instance_number(ds: Any) -> str:
 
 
 def _save_dicom(ds: Any, path: Path) -> None:
-    """Write a DICOM dataset in Part 10 format across pydicom versions."""
+    """Writes a DICOM dataset in Part 10 format across pydicom versions."""
     pydicom = _require_pydicom()
     try:
         pydicom.dcmwrite(str(path), ds, enforce_file_format=True)
@@ -783,7 +782,7 @@ def _prepare_dicom(
     source_key: str,
     keep_age_bucket: bool,
 ) -> tuple[Any, str, str, str, dict[str, int], list[str]]:
-    """Read and scrub one DICOM file. Return the dataset and its output name parts."""
+    """Reads and scrubs one DICOM file. Returns the dataset and its output name parts."""
     ds = _read_dicom_strict(src_path)
 
     orig_patient_id = str(ds.get("PatientID", "")).strip()
@@ -800,7 +799,7 @@ def _prepare_dicom(
     time_shift = tokens.time_shift_seconds(patient_key)
 
     if _pixel_text_segments(ds):
-        # Text in JPEG COM or APPn segments of the pixel data: write nothing.
+        # Writes nothing when JPEG COM or APPn segments of the pixel data hold text.
         raise DicomIntegrityError("pixel_data_text_segment")
 
     review_reasons: list[str] = []
@@ -822,13 +821,13 @@ def _prepare_dicom(
     )
     _add_deid_markers(ds, keep_age_bucket=keep_age_bucket)
     _clean_file_meta(ds, tokens, counts)
-    # The 128-byte preamble is free space; some tools put patient data there.
+    # Clears the 128-byte preamble, because some tools put patient data there.
     ds.preamble = b"\x00" * 128
     return ds, case_token, series_tok, inst_str, counts, review_reasons
 
 
 def _write_dicom_atomic(ds: Any, case_dir: Path, series_tok: str, inst_str: str) -> Path:
-    """Write the dataset to a free IM-<series_token>-<instance>.dcm name in case_dir."""
+    """Writes the dataset to a free IM-<series_token>-<instance>.dcm name in case_dir."""
     case_dir.mkdir(parents=True, exist_ok=True)
     candidate = case_dir / f"IM-{series_tok}-{inst_str}.dcm"
     counter = 1
@@ -847,7 +846,7 @@ def _write_dicom_atomic(ds: Any, case_dir: Path, series_tok: str, inst_str: str)
 
 
 def _standard_code_value(item: Any) -> bool:
-    """Return True for a CodeValue with a standard scheme and the scheme's code shape."""
+    """Returns True for a CodeValue with a standard scheme and the scheme's code shape."""
     scheme = str(item.get("CodingSchemeDesignator", "") or "").strip()
     value = str(item.get("CodeValue", "") or "").strip()
     shape = DICOM_STANDARD_CODE_SHAPES.get(scheme)
@@ -855,7 +854,7 @@ def _standard_code_value(item: Any) -> bool:
 
 
 def _valid_temporal(action: str, elem: Any) -> bool:
-    """Return True when every value of a DA, TM, or DT element has the DICOM form."""
+    """Returns True when every value of a DA, TM, or DT element has the DICOM form."""
     if elem.value is None:
         return True
     values = list(elem.value) if elem.VM > 1 else [elem.value]
@@ -880,14 +879,14 @@ def _check_dataset(
     keep_age_bucket: bool,
     dict_re: Any,
 ) -> None:
-    """Recursively apply the allow list and report every element that is not allowed."""
+    """Applies the allow list to all elements, also inside sequences, and reports each element that is not allowed."""
     standard_code = _standard_code_value(ds)
     for tag in ds.keys():
         elem = ds[tag]
         action = _classify(tag, elem, is_top_level=is_top_level)
 
         if action.startswith("remove:"):
-            # Every element outside the allow list is a hit, also an empty one.
+            # Counts every element outside the allow list as a hit, also an empty one.
             _add_count(counts, action[len("remove:"):])
             continue
 
@@ -904,7 +903,7 @@ def _check_dataset(
             if str(elem.value).strip().upper() not in DICOM_VALID_SEX_VALUES:
                 _add_count(counts, "patient_sex_text")
         elif action == "sequence":
-            # The tool writes DeidentificationMethodCodeSequence: no name check there.
+            # Skips the name check here, because the tool writes DeidentificationMethodCodeSequence.
             item_re = None if elem.keyword in _TOOL_WRITTEN_KEYWORDS else dict_re
             for item in elem.value:
                 _check_dataset(
@@ -931,8 +930,8 @@ def _check_dataset(
                 continue
             values = list(elem.value) if elem.VM > 1 else [elem.value]
             text_val = "\\".join(str(v) for v in values if v is not None).strip()
-            # Code strings (CS) hold defined terms such as YES or PRIMARY; batch
-            # names are not matched there, only the identifier patterns.
+            # Code strings (CS) hold defined terms such as YES or PRIMARY.
+            # The check matches identifier patterns there, not batch names.
             names_re = None if action == "code" else dict_re
             if text_val and not is_token(text_val):
                 for key, value in check_string(text_val, dict_pattern=names_re).items():
@@ -945,7 +944,7 @@ def _check_dicom_dataset(
     name_dict: Sequence[str] = (),
     keep_age_bucket: bool = False,
 ) -> dict[str, int]:
-    """Scan a read dataset for elements outside the allow list or missing markers."""
+    """Scans a read dataset for elements outside the allow list or missing markers."""
     counts: dict[str, int] = {}
 
     preamble = getattr(ds, "preamble", None)
@@ -999,9 +998,9 @@ def deid_dicom_file(
     keep_age_bucket: bool = False,
     dry_run: bool = False,
 ) -> tuple[Path | None, dict[str, int], list[str]]:
-    """De-identify one DICOM file and write IM-<series_token>-<instance_number>.dcm.
+    """De-identifies one DICOM file and write IM-<series_token>-<instance_number>.dcm.
 
-    Fail closed: a damaged file or any pydicom warning raises and writes nothing.
+    Fails closed: a damaged file or any pydicom warning raises and writes nothing.
     """
     with _strict_pydicom(relax_reading=True):
         ds, case_token, series_tok, inst_str, counts, reasons = _prepare_dicom(
@@ -1026,7 +1025,7 @@ def check_dicom_file(
     name_dict: Sequence[str] = (),
     keep_age_bucket: bool = False,
 ) -> dict[str, int]:
-    """Scan a DICOM file with the same allow list that the scrub uses.
+    """Scans a DICOM file with the same allow list that the scrub uses.
 
     A damaged file raises, so the caller reports it as unreadable.
     """
@@ -1036,7 +1035,7 @@ def check_dicom_file(
 
 
 def dicom_name_parts(path: Path) -> set[str]:
-    """Return PatientName and its parts (split at ^, =, and spaces) for batch name checks.
+    """Returns PatientName and its parts (split at ^, =, and spaces) for batch name checks.
 
     The values stay in memory only. A file that does not read gives an empty set.
     """

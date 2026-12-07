@@ -1,4 +1,4 @@
-"""Tests for tracking-fix2 hardening items 1-8."""
+"""Tests tracking hardening: sync safety, path checks, and tuning cleanup."""
 from __future__ import annotations
 
 import json
@@ -82,7 +82,7 @@ def _tiny_cfg() -> dict:
     }
 
 
-# --- Item 1: import_runs_from_store skips RUNNING, atomic idempotency & partial delete on error ---
+# --- import_runs_from_store skips RUNNING runs, stays idempotent, and deletes a partial run on error ---
 
 
 def test_import_skips_running_and_deletes_partial_run_on_error(
@@ -91,7 +91,7 @@ def test_import_skips_running_and_deletes_partial_run_on_error(
     pc_root = tmp_path / "pc"
     mac_root = tmp_path / "mac"
 
-    # Create one FINISHED run and one still-RUNNING run in PC store.
+    # Creates one FINISHED run and one still-RUNNING run in PC store.
     with SafeTracker("exp-item1", run_name="done-run", local_root=pc_root, tag_prefix="cmr") as done:
         done.log_metrics({"val/score": 0.9}, step=1)
         done_id = done.run_id
@@ -108,7 +108,7 @@ def test_import_skips_running_and_deletes_partial_run_on_error(
     assert done_id in report.id_map
     assert running_id not in report.id_map
 
-    # Finish the second run, then inject an error during set_terminated on import.
+    # Finishes the second run, then injects an error during set_terminated on import.
     live.end(status="FINISHED")
     orig_term = MlflowClient.set_terminated
 
@@ -120,7 +120,7 @@ def test_import_skips_running_and_deletes_partial_run_on_error(
         with pytest.raises(RuntimeError, match="simulated disk full"):
             import_runs_from_store(pc_mlflow, dest_root=mac_root, tag_prefix="cmr")
 
-    # Partial destination run must have been deleted and NOT marked imported.
+    # Checks that the code deleted the partial destination run and did not mark it as imported.
     mac_target = resolve_tracking_uri(local_root=mac_root)
     mac_client = MlflowClient(tracking_uri=mac_target.uri)
     exp = mac_client.get_experiment_by_name("exp-item1")
@@ -128,13 +128,13 @@ def test_import_skips_running_and_deletes_partial_run_on_error(
     assert len(active_runs) == 1
     assert active_runs[0].data.tags.get("cmr.imported_run_id") == done_id
 
-    # Retrying after error is cleared imports the second run cleanly.
+    # Checks that a retry after the error imports the second run cleanly.
     retry = import_runs_from_store(pc_mlflow, dest_root=mac_root, tag_prefix="cmr")
     assert retry.copied == 1
     assert running_id in retry.id_map
 
 
-# --- Item 2: merge_optuna_db finished-only, direction check, Mac DB backup ---
+# --- merge_optuna_db copies finished trials only, checks the direction, and backs up the Mac DB ---
 
 
 def test_merge_optuna_finished_only_direction_check_and_backup(tmp_path: Path) -> None:
@@ -143,13 +143,13 @@ def test_merge_optuna_finished_only_direction_check_and_backup(tmp_path: Path) -
     pc_uri = sqlite_uri_for_path(pc_db)
     mac_uri = sqlite_uri_for_path(mac_db)
 
-    # Pre-existing Mac study with direction=maximize.
+    # Creates a Mac study with direction=maximize.
     mac_s = optuna.create_study(study_name="dir_study", storage=mac_uri, direction="maximize")
     t0 = mac_s.ask()
     t0.suggest_float("lr", 1e-4, 1e-2)
     mac_s.tell(t0, 0.80)
 
-    # PC has mismatched direction for dir_study -> must raise BEFORE writing.
+    # Gives dir_study a mismatched direction on the PC. The code must raise before it writes.
     pc_bad = optuna.create_study(study_name="dir_study", storage=pc_uri, direction="minimize")
     tb = pc_bad.ask()
     tb.suggest_float("lr", 1e-4, 1e-2)
@@ -159,7 +159,7 @@ def test_merge_optuna_finished_only_direction_check_and_backup(tmp_path: Path) -
         merge_optuna_db(pc_db, dest_db=mac_db)
     assert len(optuna.load_study(study_name="dir_study", storage=mac_uri).trials) == 1
 
-    # Fresh PC DB with a new study containing 1 COMPLETE + 1 RUNNING trial.
+    # Creates a fresh PC DB with a new study of 1 COMPLETE + 1 RUNNING trial.
     pc_db2 = tmp_path / "pc_optuna2.db"
     pc_uri2 = sqlite_uri_for_path(pc_db2)
     live_study = optuna.create_study(study_name="live_study", storage=pc_uri2, direction="maximize")
@@ -181,7 +181,7 @@ def test_merge_optuna_finished_only_direction_check_and_backup(tmp_path: Path) -
     assert merged_live.trials[0].state == optuna.trial.TrialState.COMPLETE
 
 
-# --- Item 3: empty/missing manifest refuses cleanup ---
+# --- An empty or missing manifest refuses cleanup ---
 
 
 def test_empty_manifest_refuses_remote_cleanup(tmp_path: Path) -> None:
@@ -195,13 +195,13 @@ def test_empty_manifest_refuses_remote_cleanup(tmp_path: Path) -> None:
     )
     assert allow_del is False and "empty" in reason.lower()
 
-    # Missing manifest also refuses cleanup.
+    # Checks that a missing manifest also refuses cleanup.
     allow_miss, _ = can_cleanup_remote(
         tmp_path / "missing.sha256", staging_verified=True, dest_verified=True, import_ok=True
     )
     assert allow_miss is False
 
-    # Non-empty manifest still refuses cleanup when import_ok is False.
+    # Checks that a non-empty manifest still refuses cleanup when import_ok is False.
     ckpt = tmp_path / "best.pt"
     ckpt.write_bytes(b"ok")
     h = compute_file_hashes([ckpt], base_dir=tmp_path)["best.pt"]
@@ -219,7 +219,7 @@ def test_empty_manifest_refuses_remote_cleanup(tmp_path: Path) -> None:
     assert allow_ok is True
 
 
-# --- Item 4 & 5: conflict detection, run_remote_train validation, tuned config tracking_root ---
+# --- Conflict detection, run_remote_train validation, and the tracking_root of the tuned config ---
 
 
 def test_run_dir_conflict_detection_and_script_validation(tmp_path: Path) -> None:
@@ -228,22 +228,22 @@ def test_run_dir_conflict_detection_and_script_validation(tmp_path: Path) -> Non
     stage.mkdir(parents=True)
     (stage / "best.pt").write_bytes(b"v1")
 
-    # Non-existent dest -> no conflict.
+    # Checks that a non-existent dest gives no conflict.
     conflict, reasons = check_run_dir_conflict(stage, dest)
     assert conflict is False and reasons == []
 
-    # Identical dest -> no conflict.
+    # Checks that an identical dest gives no conflict.
     dest.mkdir(parents=True)
     (dest / "best.pt").write_bytes(b"v1")
     conflict_same, _ = check_run_dir_conflict(stage, dest)
     assert conflict_same is False
 
-    # Different content in dest -> conflict!
+    # Checks that different content in dest gives a conflict.
     (dest / "best.pt").write_bytes(b"different-run")
     conflict_diff, reasons_diff = check_run_dir_conflict(stage, dest)
     assert conflict_diff is True and reasons_diff
 
-    # Script input validation (exits 2 locally without touching SSH).
+    # Validates script input. The script exits 2 locally without touching SSH.
     script = PROJECT_ROOT / "scripts" / "run_remote_train.sh"
     for bad_args in (
         ["--name", "../evil"],
@@ -261,7 +261,7 @@ def test_run_dir_conflict_detection_and_script_validation(tmp_path: Path) -> Non
         assert proc.returncode == 2, f"Expected exit 2 for {bad_args}, got {proc.returncode}"
 
 
-# --- Item 6: path traversal, symlink escape, cache root & export filename sanitization ---
+# --- Path traversal, symlink escape, cache root, and export filename sanitization ---
 
 
 def test_path_checks_in_verify_hashes_model_uri_and_export(tmp_path: Path) -> None:
@@ -271,17 +271,17 @@ def test_path_checks_in_verify_hashes_model_uri_and_export(tmp_path: Path) -> No
     outside.write_bytes(b"outside-secret")
     outside_hash = compute_file_hashes([outside])["secret.pt"]
 
-    # 1. Parent traversal rejected.
+    # 1. Rejects parent traversal.
     ok_trav, errs_trav = verify_file_hashes({"../secret.pt": outside_hash}, root)
     assert ok_trav is False
     assert any("escapes root" in e for e in errs_trav)
 
-    # 2. Absolute path rejected.
+    # 2. Rejects an absolute path.
     ok_abs, errs_abs = verify_file_hashes({str(outside): outside_hash}, root)
     assert ok_abs is False
     assert any("escapes root" in e for e in errs_abs)
 
-    # 3. Symlink pointing outside root rejected.
+    # 3. Rejects a symlink that points outside the root.
     link = root / "link.pt"
     link.symlink_to(outside)
     ok_sym, errs_sym = verify_file_hashes({"link.pt": outside_hash}, root)
@@ -310,7 +310,7 @@ def test_path_checks_in_verify_hashes_model_uri_and_export(tmp_path: Path) -> No
         assert Path(path_str).resolve().is_relative_to(out_dir.resolve())
 
 
-# --- Item 7: compare strict split policy excludes test/* metrics & train tags cmr.split=train_val ---
+# --- The strict split policy of compare excludes test/* metrics, and train tags cmr.split=train_val ---
 
 
 def test_compare_strict_excludes_test_metrics_and_train_tags_split(tmp_path: Path) -> None:
@@ -334,7 +334,7 @@ def test_compare_strict_excludes_test_metrics_and_train_tags_split(tmp_path: Pat
     run_obj = client.get_run(m1["mlflow_run_id"])
     assert run_obj.data.tags.get("cmr.split") == "train_val"
 
-    # Log two train_val runs that also contain test/* metrics.
+    # Logs two train_val runs that also contain test/* metrics.
     with SafeTracker(
         "cmp-exp",
         run_name="cand-a",
@@ -370,7 +370,7 @@ def test_compare_strict_excludes_test_metrics_and_train_tags_split(tmp_path: Pat
     assert "Strict split policy excluded test metrics" in md
 
 
-# --- Item 8: run_optuna_study ends child_tracker KILLED on BaseException; collect_environment_tags safe ---
+# --- run_optuna_study ends child_tracker as KILLED on BaseException, and collect_environment_tags stays safe ---
 
 
 def test_optuna_base_exception_ends_child_tracker_killed_and_env_tags_partial(
@@ -447,7 +447,7 @@ def test_optuna_base_exception_ends_child_tracker_killed_and_env_tags_partial(
     assert Path(res["best_config_path"]).is_file()
 
 
-# --- Item 1 (extra): destination artifact write error deletes the partial run ---
+# --- A destination artifact write error deletes the partial run ---
 
 
 def test_import_artifact_write_error_deletes_partial_run(
@@ -481,7 +481,7 @@ def test_import_artifact_write_error_deletes_partial_run(
     assert [a.path for a in mac_client.list_artifacts(dest_id)] == ["note.txt"]
 
 
-# --- Items 3 and 5: shell scripts with stubbed ssh/rsync (no network access) ---
+# --- Shell scripts run with stubbed ssh/rsync (no network access) ---
 
 _SSH_STUB = """#!/bin/bash
 printf '%s\\n' "$*" >> "$STUB_LOG"
@@ -495,7 +495,7 @@ exit 0
 
 
 def _stub_project(tmp_path: Path, script: str, extra_stubs: dict[str, str] | None = None) -> tuple[Path, dict[str, str]]:
-    """Copy one script into a throwaway project and put ssh/rsync/caffeinate stubs first on PATH."""
+    """Copies one script into a throwaway project and puts ssh/rsync/caffeinate stubs first on PATH."""
     proj = tmp_path / "proj"
     (proj / "scripts").mkdir(parents=True)
     target = proj / "scripts" / script

@@ -1,4 +1,4 @@
-"""Corpus ingestion and chunking for local clinical guideline PDFs."""
+"""Ingests and chunks local clinical guideline PDFs into a corpus."""
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
@@ -30,21 +30,21 @@ _CITE_ETAL_RE = re.compile(r"\bet al\.")
 _CITE_JOURNAL_RE = re.compile(
     r"J Am Coll Cardiol|Eur Heart J|N Engl J Med|Circulation\.|Lancet|JAMA|Am J Cardiol"
 )
-# Numbered list start followed by an author name and initials, for example "12. Smith JA,".
+# Matches a numbered list start with an author name and initials, for example "12. Smith JA,".
 _CITE_NUMBERED_RE = re.compile(r"(?:^|\s)\d{1,3}\.\s+[A-Z][A-Za-z'\-]+\s+[A-Z]{1,3}\b[,.]")
 _CITE_PATTERNS = (_CITE_VOLUME_RE, _CITE_DOI_RE, _CITE_ETAL_RE, _CITE_JOURNAL_RE, _CITE_NUMBERED_RE)
 
-# A passage is a reference list only when it has at least this many citation hits
+# A passage is a reference list when it has at least this many citation hits
 # and the hits cover at least this share of the characters.
 REFERENCE_MIN_HITS = 3
 REFERENCE_MIN_CHAR_SHARE = 0.18
-# Short tail fragments of a bibliography (one or two citations) have fewer hits but a very high share.
+# A short bibliography tail (one or two citations) has fewer hits but a very high share.
 REFERENCE_SHORT_MIN_HITS = 2
 REFERENCE_SHORT_MIN_CHAR_SHARE = 0.4
 
 
 def is_reference_passage(text: str, heading: str | None) -> bool:
-    """Return True when a passage is a bibliography, by heading or by citation density."""
+    """Returns True when a passage is a bibliography, by heading or by citation density."""
     if heading and _REFERENCE_HEADING_RE.match(heading.strip()):
         return True
     if not text:
@@ -54,7 +54,7 @@ def is_reference_passage(text: str, heading: str | None) -> bool:
     for pattern in _CITE_PATTERNS:
         for match in pattern.finditer(text):
             hits += 1
-            # Count the whole citation token run around the match (up to 25 characters each side).
+            # Counts the whole citation token run around the match (up to 25 characters each side).
             lo = max(0, match.start() - 25)
             hi = min(len(text), match.end() + 25)
             for i in range(lo, hi):
@@ -67,7 +67,7 @@ def is_reference_passage(text: str, heading: str | None) -> bool:
 
 @dataclass(frozen=True)
 class PageText:
-    """Extracted text for one page of a corpus document."""
+    """Holds the extracted text of one page of a corpus document."""
 
     doc_id: str
     source_file: str
@@ -77,7 +77,7 @@ class PageText:
 
 @dataclass(frozen=True)
 class Passage:
-    """One chunked guideline passage with provenance metadata."""
+    """Holds one chunked guideline passage with provenance metadata."""
 
     passage_id: str
     doc_id: str
@@ -89,12 +89,12 @@ class Passage:
     text: str
 
     def to_dict(self) -> dict[str, Any]:
-        """Convert this passage to a JSON-serializable dict."""
+        """Converts this passage to a JSON-serializable dict."""
         return asdict(self)
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Passage:
-        """Build a Passage from a dict."""
+        """Builds a Passage from a dict."""
         return cls(
             passage_id=str(data["passage_id"]),
             doc_id=str(data["doc_id"]),
@@ -108,14 +108,14 @@ class Passage:
 
 
 def slugify_doc_id(path: Path | str) -> str:
-    """Build a stable ASCII identifier from a file stem."""
+    """Builds a stable ASCII identifier from a file stem."""
     stem = Path(path).stem.lower()
     slug = re.sub(r"[^a-z0-9]+", "_", stem).strip("_")
     return slug or "document"
 
 
 def tokenize(text: str) -> list[str]:
-    """Split text into whitespace-delimited tokens."""
+    """Splits text into whitespace-delimited tokens."""
     return _TOKEN_RE.findall(text)
 
 
@@ -124,7 +124,7 @@ def _normalize_line(line: str) -> str:
 
 
 def detect_heading(line: str) -> str | None:
-    """Detect whether a single line is a section heading and return its clean text."""
+    """Detects whether a single line is a section heading. Returns its clean text."""
     clean = _normalize_line(line)
     if not clean or len(clean) < 3 or len(clean) > 120:
         return None
@@ -162,7 +162,7 @@ def detect_heading(line: str) -> str | None:
 
 
 def _resolve_corpus_entry(base: Path, resolved_base: Path, item: Path | str, ext_set: set[str], *, source_label: str) -> Path:
-    """Resolve one relative corpus entry and verify that it stays inside corpus_dir."""
+    """Resolves one relative corpus entry. Verifies that it stays inside corpus_dir."""
     candidate = Path(item)
     if candidate.is_absolute() or ".." in candidate.parts:
         raise ValueError(f"{source_label} path must stay relative inside corpus_dir: {item}")
@@ -184,7 +184,7 @@ def discover_corpus_files(
     manifest_path: Path | str | None = None,
     extensions: tuple[str, ...] = SUPPORTED_EXTENSIONS,
 ) -> list[Path]:
-    """Resolve an ordered list of local corpus files inside corpus_dir."""
+    """Resolves an ordered list of local corpus files inside corpus_dir."""
     base = Path(corpus_dir)
     if not base.is_dir():
         raise FileNotFoundError(f"Corpus directory not found: {base}")
@@ -240,12 +240,12 @@ def discover_corpus_files(
 
 
 def _dehyphenate_line_breaks(text: str) -> str:
-    """Join words split across line breaks by a trailing hyphen."""
+    """Joins words split across line breaks by a trailing hyphen."""
     return re.sub(r"([A-Za-z])-\s*\n\s*([a-z])", r"\1\2", text)
 
 
 def extract_pdf_pages(pdf_path: Path | str, *, doc_id: str | None = None) -> list[PageText]:
-    """Extract text page by page from a local PDF file using pypdf."""
+    """Extracts text page by page from a local PDF file using pypdf."""
     from pypdf import PdfReader
 
     path = Path(pdf_path)
@@ -271,7 +271,7 @@ def extract_pdf_pages(pdf_path: Path | str, *, doc_id: str | None = None) -> lis
 
 
 def extract_document_pages(path: Path | str, *, doc_id: str | None = None) -> list[PageText]:
-    """Extract pages from a PDF, plain text, or Markdown file."""
+    """Extracts pages from a PDF, plain text, or Markdown file."""
     doc_path = Path(path)
     suffix = doc_path.suffix.lower()
     if suffix == ".pdf":
@@ -306,7 +306,7 @@ class _SectionBlock:
 
 
 def _split_pages_into_sections(pages: Sequence[PageText]) -> list[_SectionBlock]:
-    """Group page lines into contiguous heading-labeled blocks while keeping page provenance."""
+    """Groups page lines into contiguous heading-labeled blocks while keeping page provenance."""
     blocks: list[_SectionBlock] = []
     current_heading = "Document"
 
@@ -360,10 +360,10 @@ def chunk_pages(
     drop_references: bool = True,
     dropped_counts: dict[str, int] | None = None,
 ) -> list[Passage]:
-    """Split extracted pages into passages of 400-600 tokens with overlap, keeping page and heading.
+    """Splits extracted pages into passages of 400-600 tokens with overlap, keeping page and heading.
 
-    With drop_references, bibliography passages are removed after id assignment, so the ids of
-    kept passages do not change. dropped_counts (doc_id -> count) receives the dropped totals.
+    With drop_references, the code removes bibliography passages after it assigns ids, so the ids of kept passages do not change.
+    dropped_counts (doc_id -> count) receives the dropped totals.
     """
     if min_tokens <= 0 or max_tokens < min_tokens:
         raise ValueError(f"Invalid chunk token bounds: min={min_tokens}, max={max_tokens}")
@@ -375,8 +375,8 @@ def chunk_pages(
     if not blocks:
         return []
 
-    # Merge consecutive blocks that share the same doc_id and heading when still under max_tokens,
-    # keeping the starting page of the merged chunk.
+    # Merges consecutive blocks that share doc_id and heading while they stay under max_tokens.
+    # The merged chunk keeps the starting page.
     merged: list[_SectionBlock] = []
     for block in blocks:
         if (
@@ -432,7 +432,7 @@ def chunk_pages(
         n = len(toks)
         while start < n:
             end = min(start + target_tokens, n)
-            # Extend slightly up to max_tokens to finish the current sentence or tail cleanly.
+            # Extends up to max_tokens to finish the current sentence or tail.
             if n - end < min_tokens // 2 and n - start <= max_tokens:
                 end = n
             elif end < n:
@@ -462,7 +462,7 @@ def build_corpus(
     drop_references: bool = True,
     dropped_counts: dict[str, int] | None = None,
 ) -> tuple[list[Passage], list[Path]]:
-    """Load corpus files, extract pages, and chunk into passages."""
+    """Loads corpus files, extracts pages and chunks them into passages."""
     files = discover_corpus_files(corpus_dir, file_list=file_list, manifest_path=manifest_path)
     all_passages: list[Passage] = []
     seen_doc_ids: dict[str, int] = {}
@@ -487,7 +487,7 @@ def build_corpus(
 
 
 def save_passages_jsonl(passages: Sequence[Passage], path: Path | str) -> Path:
-    """Write passages atomically to a UTF-8 JSONL file."""
+    """Writes passages atomically to a UTF-8 JSONL file."""
     dest = Path(path)
     dest.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp_name = tempfile.mkstemp(prefix=f".{dest.name}.", suffix=".tmp", dir=dest.parent)
@@ -506,7 +506,7 @@ def save_passages_jsonl(passages: Sequence[Passage], path: Path | str) -> Path:
 
 
 def load_passages_jsonl(path: Path | str) -> list[Passage]:
-    """Read passages from a UTF-8 JSONL file."""
+    """Reads passages from a UTF-8 JSONL file."""
     src = Path(path)
     passages: list[Passage] = []
     with src.open("r", encoding="utf-8") as handle:

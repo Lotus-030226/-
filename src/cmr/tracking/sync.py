@@ -1,4 +1,4 @@
-"""Idempotent synchronization of offline MLflow runs to a remote tracking store."""
+"""Synchronizes offline MLflow runs to a remote tracking store. Repeated runs give the same result."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -24,7 +24,7 @@ from .store import (
 
 @dataclass
 class SyncReport:
-    """Summary of an offline-to-server synchronization pass."""
+    """Holds the summary of an offline-to-server synchronization pass."""
 
     local_uri: str
     remote_uri: str
@@ -69,7 +69,7 @@ def _search_all_runs(client: Any, experiment_id: str) -> list[Any]:
 
 
 def _order_parents_first(runs: list[tuple[str, Any]]) -> list[tuple[str, Any]]:
-    """Order (experiment_name, run) pairs so parent runs precede their child runs."""
+    """Orders (experiment_name, run) pairs so parent runs precede their child runs."""
     by_id = {run.info.run_id: (exp_name, run) for exp_name, run in runs}
     ordered: list[tuple[str, Any]] = []
     visited: set[str] = set()
@@ -99,7 +99,7 @@ def sync_offline_runs(
     timeout_s: float = 2.0,
     dry_run: bool = False,
 ) -> SyncReport:
-    """Copy unsynced offline runs (params, tags, full metric history, artifacts) once."""
+    """Copies unsynced offline runs (params, tags, full metric history, artifacts) once."""
     if not remote_uri:
         raise ValueError("remote_uri is required for sync")
 
@@ -202,12 +202,12 @@ def sync_offline_runs(
         )
         remote_run_id = remote_run.info.run_id
 
-        # Copy params.
+        # Copies params.
         params = [Param(k, v) for k, v in run.data.params.items()]
         for chunk in _chunked(params, 100):
             remote_client.log_batch(remote_run_id, params=chunk)
 
-        # Copy full metric history for every logged metric key.
+        # Copies full metric history for every logged metric key.
         metrics: list[Metric] = []
         for metric_key in sorted(run.data.metrics.keys()):
             for point in local_client.get_metric_history(local_run_id, metric_key):
@@ -215,7 +215,7 @@ def sync_offline_runs(
         for chunk in _chunked(metrics, 1000):
             remote_client.log_batch(remote_run_id, metrics=chunk)
 
-        # Copy artifacts recursively if present.
+        # Copies artifacts recursively if present.
         top_artifacts = local_client.list_artifacts(local_run_id)
         if top_artifacts:
             with tempfile.TemporaryDirectory() as tmp:
@@ -228,7 +228,7 @@ def sync_offline_runs(
             status = "FINISHED"
         remote_client.set_terminated(remote_run_id, status=status, end_time=run.info.end_time)
 
-        # Mark local run as synced so future runs skip it.
+        # Marks local run as synced so future runs skip it.
         local_client.log_batch(local_run_id, tags=[RunTag(synced_key, remote_run_id)])
         known_id_map[local_run_id] = remote_run_id
         report.id_map[local_run_id] = remote_run_id
@@ -238,7 +238,7 @@ def sync_offline_runs(
 
 
 def _resolve_source_store(source: Path | str) -> tuple[str, Path | None]:
-    """Resolve a pulled MLflow folder, SQLite DB file, or sqlite URI to (uri, artifacts_dir)."""
+    """Resolves a pulled MLflow folder, SQLite DB file, or sqlite URI to (uri, artifacts_dir)."""
     raw = str(source).strip()
     if raw.startswith("sqlite:///"):
         db_file = Path(raw[len("sqlite:///") :]).resolve()
@@ -263,7 +263,7 @@ def _find_staged_artifact_dir(
     experiment_id: str,
     run_id: str,
 ) -> Path | None:
-    """Locate staged artifacts for a run pulled from another machine."""
+    """Locates staged artifacts for a run pulled from another machine."""
     if artifacts_dir is None or not artifacts_dir.is_dir():
         return None
     candidates = (
@@ -287,10 +287,10 @@ def import_runs_from_store(
     tag_prefix: str = "exp",
     dry_run: bool = False,
 ) -> SyncReport:
-    """Import runs from a staged/pulled MLflow store into the permanent store once.
+    """Imports runs from a staged/pulled MLflow store into the permanent store once.
 
-    Idempotency is tracked on the destination store via '{tag_prefix}.imported_run_id',
-    so re-importing an unchanged or freshly re-pulled staging DB copies nothing twice.
+    The destination store tracks idempotency with '{tag_prefix}.imported_run_id'.
+    Thus a re-import of an unchanged or freshly re-pulled staging DB copies nothing twice.
     """
     src_uri, src_artifacts_dir = _resolve_source_store(source)
 
@@ -320,7 +320,7 @@ def import_runs_from_store(
     import_state_key = f"{tag_prefix}.import_state"
     legacy_local_key = f"{tag_prefix}.synced_from_local"
 
-    # Build map of source_run_id -> dest_run_id for completed imports only.
+    # Builds map of source_run_id -> dest_run_id for completed imports only.
     already_imported: dict[str, str] = {}
     for exp in dest_client.search_experiments():
         for run in _search_all_runs(dest_client, exp.experiment_id):
@@ -406,7 +406,7 @@ def import_runs_from_store(
 
         dst_tags[synced_from_key] = source_label
         dst_tags[import_state_key] = "partial"
-        # Defer imported_id_key until params, metrics, artifacts, and termination all succeed.
+        # Defers imported_id_key until params, metrics, artifacts, and termination all succeed.
         dst_tags.pop(imported_id_key, None)
 
         dest_run = dest_client.create_run(
@@ -429,7 +429,7 @@ def import_runs_from_store(
             for chunk in _chunked(metrics, 1000):
                 dest_client.log_batch(dest_run_id, metrics=chunk)
 
-            # Copy artifacts via MLflow URI first, then fall back to staged local artifact tree.
+            # Copies artifacts via MLflow URI first, then fall back to staged local artifact tree.
             # Only source-side read errors trigger the fallback; destination write errors propagate.
             with tempfile.TemporaryDirectory() as tmp:
                 downloaded: Path | None = None
@@ -453,7 +453,7 @@ def import_runs_from_store(
             status = getattr(run.info, "status", "FINISHED") or "FINISHED"
             dest_client.set_terminated(dest_run_id, status=status, end_time=run.info.end_time)
 
-            # Mark import complete and write idempotency key after all run data copies.
+            # Marks import complete and write idempotency key after all run data copies.
             dest_client.log_batch(
                 dest_run_id,
                 tags=[
@@ -480,7 +480,7 @@ def compute_file_hashes(
     *,
     base_dir: Path | str | None = None,
 ) -> dict[str, str]:
-    """Compute SHA-256 hex digests for a sequence of files."""
+    """Computes SHA-256 hex digests for a sequence of files."""
     base = Path(base_dir).resolve() if base_dir is not None else None
     hashes: dict[str, str] = {}
     for raw in paths:
@@ -497,7 +497,7 @@ def verify_file_hashes(
     expected_hashes: dict[str, str],
     root_dir: Path | str,
 ) -> tuple[bool, list[str]]:
-    """Verify SHA-256 digests of files under root_dir, rejecting paths or symlinks outside root."""
+    """Verifies SHA-256 digests of files under root_dir, rejecting paths or symlinks outside root."""
     root = Path(root_dir).resolve()
     errors: list[str] = []
     for rel_path, expected in sorted(expected_hashes.items()):
@@ -549,7 +549,7 @@ def verify_checkpoint_manifest(
     *,
     allow_empty: bool = True,
 ) -> tuple[bool, list[str]]:
-    """Parse a standard sha256sum manifest file and verify all listed files under root_dir."""
+    """Parses a standard sha256sum manifest file and verifies all listed files under root_dir."""
     expected, parse_errors = _parse_manifest_entries(manifest_path)
     if expected is None:
         return False, parse_errors
@@ -567,7 +567,7 @@ def can_cleanup_remote(
     dest_verified: bool,
     import_ok: bool,
 ) -> tuple[bool, str]:
-    """Return (True, 'ok') only when manifest is non-empty and all checks and imports passed."""
+    """Returns (True, 'ok') only when manifest is non-empty and all checks and imports passed."""
     expected, parse_errors = _parse_manifest_entries(manifest_path)
     if expected is None:
         return False, "; ".join(parse_errors)
@@ -597,7 +597,7 @@ def check_run_dir_conflict(
     staging_dir: Path | str,
     dest_dir: Path | str,
 ) -> tuple[bool, list[str]]:
-    """Return (has_conflict, reasons) when dest_dir exists and its manifest differs from staging_dir."""
+    """Returns (has_conflict, reasons) when dest_dir exists and its manifest differs from staging_dir."""
     dest = Path(dest_dir)
     if not dest.exists():
         return False, []
@@ -632,7 +632,7 @@ def check_run_dir_conflict(
 
 
 def sqlite_backup(src_db: Path | str, dst_db: Path | str) -> Path:
-    """Create a consistent SQLite copy using the sqlite3 online backup API."""
+    """Creates a consistent SQLite copy using the sqlite3 online backup API."""
     src_path = Path(src_db).resolve()
     dst_path = Path(dst_db).resolve()
     if not src_path.is_file():
@@ -647,7 +647,7 @@ _BACKUP_STAMP_RE = re.compile(r"\.bak-(\d{8}-\d{6})(?:-(\d+))?$")
 
 
 def _backup_sort_key(path: Path) -> tuple[int, str, int, int, str]:
-    """Return a chronological sort key for SQLite backup files."""
+    """Returns a chronological sort key for SQLite backup files."""
     try:
         mtime_ns = path.stat().st_mtime_ns
     except OSError:
@@ -666,7 +666,7 @@ def _prune_sqlite_backups(
     keep: int = 5,
     protect: Path | None = None,
 ) -> list[Path]:
-    """Delete older <db>.bak-* files and keep only the latest backups."""
+    """Deletes older <db>.bak-* files and keeps only the latest backups."""
     if keep < 1 or not db_path.parent.is_dir():
         return []
     backups = [p for p in db_path.parent.glob(f"{db_path.name}.bak-*") if p.is_file()]
@@ -687,7 +687,7 @@ def _prune_sqlite_backups(
 
 
 def _backup_sqlite_db(db_path: Path, *, max_backups: int = 5) -> Path:
-    """Back up a SQLite file and keep only the latest max_backups copies."""
+    """Backs up a SQLite file and keeps only the latest max_backups copies."""
     stamp = time.strftime("%Y%m%d-%H%M%S")
     prefix = f"{db_path.name}.bak-{stamp}"
     max_seq = 0
@@ -713,7 +713,7 @@ def _backup_sqlite_db(db_path: Path, *, max_backups: int = 5) -> Path:
 
 @dataclass
 class OptunaMergeReport:
-    """Summary of merging Optuna studies from a staged SQLite DB into the permanent DB."""
+    """Holds the summary of merging Optuna studies from a staged SQLite DB into the permanent DB."""
 
     source_db: str
     dest_db: str
@@ -740,7 +740,7 @@ class OptunaMergeReport:
 
 
 def _trial_fingerprint(trial: Any) -> str:
-    """Build a deterministic key from trial number, params, values, and state."""
+    """Builds a deterministic key from trial number, params, values, and state."""
     payload = {
         "number": int(trial.number),
         "params": dict(trial.params),
@@ -785,11 +785,11 @@ def merge_optuna_db(
     dest_root: Path | str | None = None,
     dry_run: bool = False,
 ) -> OptunaMergeReport:
-    """Merge studies and finished trials from a staged Optuna SQLite DB into the permanent DB.
+    """Merges studies and finished trials from a staged Optuna SQLite DB into the permanent DB.
 
-    Validates study directions before any write, backs up an existing destination DB
-    to <db>.bak-<timestamp>, copies only finished trials (COMPLETE, PRUNED, FAIL) for
-    both new and existing studies, and deduplicates by trial_uuid or fingerprint.
+    Validates study directions before any write. Backs up an existing destination DB
+    to <db>.bak-<timestamp>. Copies only finished trials (COMPLETE, PRUNED, FAIL) for
+    new and existing studies. Deduplicates by trial_uuid or fingerprint.
     """
     import optuna
     from optuna.trial import TrialState
@@ -820,7 +820,7 @@ def merge_optuna_db(
             s.study_name for s in optuna.study.get_all_study_summaries(storage=dst_uri)
         }
 
-    # Pre-flight validation: verify directions match for every existing study before writing.
+    # Validates first: the directions must match for every existing study before any write.
     for summary in src_summaries:
         name = summary.study_name
         if name in existing_dst_names:

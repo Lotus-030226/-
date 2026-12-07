@@ -1,7 +1,8 @@
-"""Run module 5 on a folder of module5_input JSON files and print a result table.
+"""Runs module 5 on a folder of module5_input JSON files and prints a result table.
+
+Needs the local oMLX server (loopback only). One model at a time.
 
 Usage: uv run --extra rag python scripts/run_module5_files.py <folder> --arm D --index-dir data/rag/index [--retrieval hybrid|dense] [--show-text]
-Needs the local oMLX server (loopback only). One model at a time.
 """
 from __future__ import annotations
 

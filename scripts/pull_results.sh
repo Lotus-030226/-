@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Pull training runs, PC MLflow store, Optuna DB snapshots, and tuned configs from PC (ml-pc)
+# Pulls training runs, PC MLflow store, Optuna DB snapshots, and tuned configs from PC (ml-pc)
 # into staging (outputs/_incoming/pc/), verify checkpoint SHA-256 hashes in staging before
 # copying into Mac permanent storage, check for run-dir conflicts, import MLflow runs,
-# merge Optuna studies, and copy tuned configs without overwriting Mac files (Addendum J).
+# merge Optuna studies, and copy tuned configs without overwriting Mac files.
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 PROJECT_NAME="$(basename "$ROOT")"
@@ -59,7 +59,7 @@ fi
 
 remote() { ssh "$REMOTE_HOST" "bash -lc $(printf '%q' "set -euo pipefail; $1")"; }
 
-# Run a remote 'test' expression. Return 0 or 1; stop on ssh or shell errors (exit > 1),
+# Runs a remote 'test' expression. Returns 0 or 1; stops on ssh or shell errors (exit > 1),
 # so a lost connection is never read as "directory not present".
 remote_test() {
     local rc=0

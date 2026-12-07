@@ -1,4 +1,4 @@
-"""Raster image (PNG, JPEG, TIFF) metadata stripping and verification."""
+"""Strips and verifies metadata of raster images (PNG, JPEG, TIFF)."""
 from __future__ import annotations
 
 from contextlib import contextmanager
@@ -48,7 +48,7 @@ _EXT_TO_FORMAT: dict[str, str] = {
 
 @contextmanager
 def _quiet_pil() -> Iterator[None]:
-    """Silence Pillow logs and warnings. They can print metadata values such as EXIF text."""
+    """Silences Pillow logs and warnings. They can print metadata values such as EXIF text."""
     # A parent logger flag does not stop child loggers such as PIL.TiffImagePlugin.
     previous = logging.root.manager.disable
     logging.disable(logging.CRITICAL)
@@ -61,7 +61,7 @@ def _quiet_pil() -> Iterator[None]:
 
 
 class MultiFrameImageError(ValueError):
-    """The image has more than one page or frame. Only single images are supported."""
+    """Signals an image with more than one page or frame. The tool supports single images only."""
 
 
 def _require_pil() -> Any:
@@ -75,7 +75,7 @@ def _require_pil() -> Any:
 
 
 def _inspect_image_metadata(img: Any) -> dict[str, int]:
-    """Count EXIF, XMP, ICC, PNG text chunks, comments, and TIFF text tags."""
+    """Counts EXIF, XMP, ICC, PNG text chunks, comments, and TIFF text tags."""
     counts: dict[str, int] = {}
     info = getattr(img, "info", {}) or {}
 
@@ -110,7 +110,7 @@ def _inspect_image_metadata(img: Any) -> dict[str, int]:
     tag_v2 = getattr(img, "tag_v2", None)
     if tag_v2 is not None:
         tiff_hits = 0
-        # Scan the tags of every page, not only the first page.
+        # Scans the tags of every page, not only the first page.
         for frame in range(int(getattr(img, "n_frames", 1) or 1)):
             img.seek(frame)
             tiff_hits += sum(1 for tag_id in _TIFF_METADATA_TAGS if tag_id in img.tag_v2)
@@ -127,7 +127,7 @@ def _deid_image_file(
     *,
     dry_run: bool = False,
 ) -> tuple[dict[str, int], list[str]]:
-    """Re-encode pixels into a fresh image file without metadata."""
+    """Re-encodes pixels into a fresh image file without metadata."""
     Image = _require_pil()
     target_format = _EXT_TO_FORMAT.get(src_path.suffix.lower())
     if target_format is None:
@@ -163,7 +163,7 @@ def _deid_image_file(
 
 
 def _check_image_file(path: Path) -> dict[str, int]:
-    """Scan an image file for remaining EXIF, XMP, ICC, text chunks, or TIFF tags."""
+    """Scans an image file for remaining EXIF, XMP, ICC, text chunks, or TIFF tags."""
     Image = _require_pil()
     with Image.open(path) as img:
         img.load()
@@ -176,12 +176,12 @@ def deid_image_file(
     *,
     dry_run: bool = False,
 ) -> tuple[dict[str, int], list[str]]:
-    """Re-encode pixels into a fresh image file without metadata."""
+    """Re-encodes pixels into a fresh image file without metadata."""
     with _quiet_pil():
         return _deid_image_file(src_path, dst_path, dry_run=dry_run)
 
 
 def check_image_file(path: Path) -> dict[str, int]:
-    """Scan an image file for remaining EXIF, XMP, ICC, text chunks, or TIFF tags."""
+    """Scans an image file for remaining EXIF, XMP, ICC, text chunks, or TIFF tags."""
     with _quiet_pil():
         return _check_image_file(path)

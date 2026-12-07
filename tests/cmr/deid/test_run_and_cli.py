@@ -1,4 +1,4 @@
-"""End-to-end tests for cmr deid run, check, dry-run, fail-closed, and quarantine."""
+"""Tests cmr deid end to end: run, check, dry-run, fail-closed, and quarantine."""
 from __future__ import annotations
 
 import json
@@ -16,7 +16,7 @@ from cmr.deid.run import check_paths, run_deid
 
 
 def _assert_marker_absent_everywhere(root: Path, marker: str, log_text: str) -> None:
-    """Assert marker never appears in any output path, file bytes, or logs."""
+    """Asserts that the marker never appears in any output path, file bytes, or logs."""
     marker_bytes = marker.encode("utf-8")
     assert marker not in log_text
     for path in root.rglob("*"):
@@ -32,7 +32,7 @@ def test_end_to_end_text_nifti_dry_run_and_corrupt_files(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """Run CLI without optional extras on text, CSV, JSON, NIfTI, and corrupt inputs."""
+    """Runs CLI without optional extras on text, CSV, JSON, NIfTI, and corrupt inputs."""
     marker = "ZQXMARKER7741"
     in_dir = tmp_path / f"case_{marker}"
     sub_dir = in_dir / f"folder_{marker}"
@@ -41,7 +41,7 @@ def test_end_to_end_text_nifti_dry_run_and_corrupt_files(
     dict_file = tmp_path / "names.txt"
     dict_file.write_text(f"Alice {marker}\n王小明\n", encoding="utf-8")
 
-    # Text, CSV, JSON sharing the same fake patient ID and name.
+    # Creates text, CSV, and JSON files with the same fake patient ID and name.
     (sub_dir / f"note_{marker}.txt").write_text(
         f"姓名: 王小明\nName: Alice {marker}\nMRN: 88776655\nEmail: a.{marker}@example.org\nDate: 2026-04-05\n",
         encoding="utf-8",
@@ -55,19 +55,19 @@ def test_end_to_end_text_nifti_dry_run_and_corrupt_files(
         encoding="utf-8",
     )
 
-    # Synthetic NIfTI with marker in header.
+    # Creates a synthetic NIfTI with a marker in the header.
     nii_img = nib.Nifti1Image(np.zeros((2, 2, 2), dtype=np.float32), np.eye(4))
     nii_img.header["descrip"] = f"NIfTI {marker}".encode("utf-8")
     nib.save(nii_img, str(sub_dir / f"vol_{marker}.nii.gz"))
 
-    # Corrupt JSON and corrupt NIfTI fail closed.
+    # Checks that corrupt JSON and corrupt NIfTI fail closed.
     (sub_dir / f"broken_{marker}.json").write_text("{not valid json", encoding="utf-8")
     (sub_dir / f"broken_{marker}.nii.gz").write_bytes(b"corrupt nifti bytes")
 
     out_dir = tmp_path / "out_core"
     priv_dir = tmp_path / "priv_core"
 
-    # Dry-run writes nothing.
+    # Checks that the dry-run writes nothing.
     dry_code = cli_main(
         [
             "deid",
@@ -83,13 +83,13 @@ def test_end_to_end_text_nifti_dry_run_and_corrupt_files(
         ]
     )
     dry_cap = capsys.readouterr()
-    # Two corrupt inputs fail, so the exit code is 1 (review item 13).
+    # Checks that two corrupt inputs fail, so the exit code is 1.
     assert dry_code == 1
     assert not out_dir.exists()
     assert not priv_dir.exists()
     assert marker not in dry_cap.out + dry_cap.err
 
-    # Real run.
+    # Runs for real.
     orig_txt = (sub_dir / f"note_{marker}.txt").read_text(encoding="utf-8")
     run_code = cli_main(
         [
@@ -110,7 +110,7 @@ def test_end_to_end_text_nifti_dry_run_and_corrupt_files(
     # Originals are unchanged.
     assert (sub_dir / f"note_{marker}.txt").read_text(encoding="utf-8") == orig_txt
 
-    # Report exists, records failed files, and holds zero original values.
+    # Reports exists, records failed files, and holds zero original values.
     report = json.loads((out_dir / "report.json").read_text(encoding="utf-8"))
     assert report["summary"]["processed"] == 4
     assert report["summary"]["failed"] == 2
@@ -120,7 +120,7 @@ def test_end_to_end_text_nifti_dry_run_and_corrupt_files(
     assert (priv_dir / "id_map.json").is_file()
     assert (priv_dir / "salt.key").is_file()
 
-    # Same fake patient ID gets the same token in text, CSV, and JSON.
+    # Checks that the same fake patient ID gets the same token in text, CSV, and JSON.
     id_map = json.loads((priv_dir / "id_map.json").read_text(encoding="utf-8"))
     id_tokens = [tok for tok, orig in id_map.items() if orig == "88776655"]
     assert len(id_tokens) == 1
@@ -133,17 +133,17 @@ def test_end_to_end_text_nifti_dry_run_and_corrupt_files(
     assert patient_tok in csv_files[0].read_text(encoding="utf-8")
     assert patient_tok in json_files[0].read_text(encoding="utf-8")
 
-    # Marker never appears anywhere in output folder or logs.
+    # Checks that the marker never appears in the output folder or logs.
     _assert_marker_absent_everywhere(out_dir, marker, run_cap.out + run_cap.err)
 
-    # Check on output returns exit code 0 with zero hits.
+    # Checks on output returns exit code 0 with zero hits.
     chk_code = cli_main(["deid", "check", str(out_dir), "--dict", str(dict_file)])
     chk_cap = capsys.readouterr()
     assert chk_code == 0
     assert json.loads(chk_cap.out)["files_with_hits"] == 0
     assert marker not in chk_cap.out + chk_cap.err
 
-    # Check on raw input returns exit code 1.
+    # Checks on raw input returns exit code 1.
     raw_code = cli_main(["deid", "check", str(in_dir), "--dict", str(dict_file)])
     raw_cap = capsys.readouterr()
     assert raw_code == 1
@@ -156,7 +156,7 @@ def test_end_to_end_with_dicom_and_images(
     capsys: pytest.CaptureFixture[str],
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """Run full pipeline with synthetic DICOM, PNG, JPEG, corrupt DICOM, and bad image."""
+    """Runs full pipeline with synthetic DICOM, PNG, JPEG, corrupt DICOM, and bad image."""
     pytest.importorskip("pydicom")
     Image = pytest.importorskip("PIL.Image")
     PngInfo = pytest.importorskip("PIL.PngImagePlugin").PngInfo
@@ -169,7 +169,7 @@ def test_end_to_end_with_dicom_and_images(
     dict_file = tmp_path / "names.txt"
     dict_file.write_text(f"Jane {marker}\n", encoding="utf-8")
 
-    # Synthetic DICOM and CSV sharing the same patient ID and name.
+    # Creates a synthetic DICOM and a CSV with the same patient ID and name.
     _make_synthetic_dicom(
         in_dir / f"scan_{marker}.dcm",
         patient_name=f"Jane {marker}",
@@ -181,7 +181,7 @@ def test_end_to_end_with_dicom_and_images(
         encoding="utf-8",
     )
 
-    # Synthetic PNG with text chunk and JPEG with EXIF.
+    # Creates a synthetic PNG with a text chunk and a JPEG with EXIF.
     png_meta = PngInfo()
     png_meta.add_text("Comment", f"PNG {marker}")
     Image.new("RGB", (8, 8), color=(1, 2, 3)).save(
@@ -194,18 +194,18 @@ def test_end_to_end_with_dicom_and_images(
     exif[270] = f"EXIF {marker}"
     jpg_img.save(in_dir / f"photo_{marker}.jpg", format="JPEG", exif=exif.tobytes())
 
-    # Corrupt DICOM and unreadable image fail closed.
+    # Checks that a corrupt DICOM and an unreadable image fail closed.
     (in_dir / f"corrupt_{marker}.dcm").write_bytes(b"not a valid dicom file")
     (in_dir / f"corrupt_{marker}.png").write_bytes(b"not a valid png image")
 
     out_dir = tmp_path / "out_full"
     priv_dir = tmp_path / "priv_full"
 
-    # Capture only log records made by the tool, not by the fixture code above.
+    # Captures only log records of the tool, not of the fixture code above.
     caplog.clear()
     caplog.set_level(logging.DEBUG)
 
-    # Dry-run with DICOM and images writes nothing, not even the output folder.
+    # Checks that a dry-run with DICOM and images writes nothing, not even the output folder.
     dry_code = cli_main(
         ["deid", "run", str(in_dir), "--out", str(out_dir), "--private-dir", str(priv_dir), "--dry-run"]
     )
@@ -236,7 +236,7 @@ def test_end_to_end_with_dicom_and_images(
     failed_errors = {item["error"] for item in report["failed"]}
     assert failed_errors == {"corrupt_dicom", "unreadable_image"}
 
-    # Only the 1 valid DICOM and 2 valid images exist in output.
+    # Checks that the output holds only the 1 valid DICOM and 2 valid images.
     dcm_outputs = list(out_dir.rglob("*.dcm"))
     png_outputs = list(out_dir.rglob("*.png"))
     jpg_outputs = list(out_dir.rglob("*.jpg"))
@@ -249,7 +249,7 @@ def test_end_to_end_with_dicom_and_images(
         IMAGE_REVIEW_PIXEL_TEXT in item["reasons"] for item in report["needs_review"]
     )
 
-    # Same patient token appears in DICOM and CSV.
+    # Checks that the same patient token appears in DICOM and CSV.
     import pydicom
 
     ds_out = pydicom.dcmread(str(dcm_outputs[0]))
@@ -257,7 +257,7 @@ def test_end_to_end_with_dicom_and_images(
     assert str(ds_out.PatientID) in csv_out
     assert str(ds_out.PatientName) in csv_out
 
-    # Marker absent everywhere in output folder, printed output, and log records.
+    # Checks that the marker is absent from the output folder, printed output, and log records.
     _assert_marker_absent_everywhere(out_dir, marker, cap.out + cap.err + caplog.text)
 
     # Second-pass CLI check passes cleanly.
@@ -265,7 +265,7 @@ def test_end_to_end_with_dicom_and_images(
     assert chk_code == 0
     assert chk_summary["files_with_hits"] == 0
 
-    # --assume-clean-pixels silences the image line in the report summary only.
+    # Checks that --assume-clean-pixels silences the image line in the report summary only.
     out_clean = tmp_path / "out_clean_pixels"
     code2, report2 = run_deid(
         [in_dir / f"photo_{marker}.png"],
@@ -283,7 +283,7 @@ def test_second_scan_hit_quarantines_file_and_returns_exit_1(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Move any file with a remaining second-scan hit to needs_review/ and return 1."""
+    """Moves any file with a remaining second-scan hit to needs_review/ and returns 1."""
     in_file = tmp_path / "sample.txt"
     in_file.write_text("Clean note without hits.\n", encoding="utf-8")
 
@@ -313,7 +313,7 @@ def test_cli_missing_input_path_exits_with_code_2(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """Return exit code 2 and no traceback when an input path does not exist."""
+    """Returns exit code 2 and no traceback when an input path does not exist."""
     code = cli_main(["deid", "check", str(tmp_path / "missing_input")])
     cap = capsys.readouterr()
     assert code == 2
@@ -328,7 +328,7 @@ def test_symlinks_outside_root_are_failed_not_followed(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """Review items 4 and 15: links to files and folders outside the input root."""
+    """Checks that the run skips links to files and folders outside the input root."""
     marker = "LINKMARKER5521"
     outside = tmp_path / f"outside_{marker}"
     outside.mkdir()
@@ -361,7 +361,7 @@ def test_out_overlapping_input_is_refused(
     capsys: pytest.CaptureFixture[str],
     where: str,
 ) -> None:
-    """Review item 5: --out equal to, inside, or above an input exits 2 and writes nothing."""
+    """Checks that --out equal to, inside, or above an input exits 2 and writes nothing."""
     in_dir = tmp_path / "data" / "in"
     in_dir.mkdir(parents=True)
     (in_dir / "note.txt").write_text("Name: Keep Original\n", encoding="utf-8")
@@ -384,7 +384,7 @@ def test_private_dir_inside_out_or_input_is_refused(
     capsys: pytest.CaptureFixture[str],
     where: str,
 ) -> None:
-    """Review item 6: id_map.json never goes into the output or input folder."""
+    """Checks that id_map.json never goes into the output or input folder."""
     in_dir = tmp_path / "in"
     in_dir.mkdir()
     (in_dir / "note.txt").write_text("Name: Some Person\n", encoding="utf-8")
@@ -400,7 +400,7 @@ def test_private_dir_inside_out_or_input_is_refused(
 
 
 def test_failed_file_gives_nonzero_exit_code(tmp_path: Path) -> None:
-    """Review item 13: one failed file makes the run exit code non-zero."""
+    """Checks that one failed file makes the run exit code non-zero."""
     in_dir = tmp_path / "in"
     in_dir.mkdir()
     (in_dir / "ok.txt").write_text("Clean note.\n", encoding="utf-8")
@@ -415,7 +415,7 @@ def test_cli_hides_unexpected_exception_text(
     capsys: pytest.CaptureFixture[str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Review item 4: the CLI prints a fixed code, not the exception text or a traceback."""
+    """Checks that the CLI prints a fixed code, not the exception text or a traceback."""
     marker = "EXCMARKER1177"
 
     def _boom(*args, **kwargs):
@@ -433,7 +433,7 @@ def test_cli_hides_unexpected_exception_text(
 
 
 def test_run_uses_no_network(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Review item 15: a full run works when every socket call raises."""
+    """Checks that a full run works when every socket call raises."""
     import socket
 
     def _no_network(*args, **kwargs):
@@ -469,7 +469,6 @@ def test_run_uses_no_network(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
     assert code == 0
 
 
-# Round 2 review regressions.
 
 
 @pytest.mark.parametrize("case", ["input_in_private", "out_in_private", "private_is_input"])
@@ -478,7 +477,7 @@ def test_private_dir_may_not_contain_input_or_out(
     capsys: pytest.CaptureFixture[str],
     case: str,
 ) -> None:
-    """Review 2: id_map.json can not be an input, and out can not sit in the private folder."""
+    """Checks that id_map.json is not an input and out is not in the private folder."""
     priv = tmp_path / "priv"
     seed = tmp_path / "seed.txt"
     seed.write_text("Name: Seed Person\n", encoding="utf-8")
@@ -500,7 +499,7 @@ def test_private_dir_may_not_contain_input_or_out(
 
 
 def test_top_level_symlink_is_not_followed(tmp_path: Path) -> None:
-    """Review 2: a symbolic link given on the command line is not read."""
+    """Checks that a symbolic link given on the command line is not read."""
     marker = "TOPLINK4410"
     outside = tmp_path / "outside.txt"
     outside.write_text(f"Name: Top {marker}\n", encoding="utf-8")
@@ -514,7 +513,7 @@ def test_top_level_symlink_is_not_followed(tmp_path: Path) -> None:
 
 
 def test_dict_inside_out_and_non_empty_out_are_refused(tmp_path: Path) -> None:
-    """Review 2: the dictionary is not in out, and out must be empty."""
+    """Checks that the dictionary is not in out and that out is empty."""
     from cmr.deid.run import DeidUsageError
 
     in_file = tmp_path / "in.txt"
@@ -541,7 +540,7 @@ def test_cli_deid_does_not_read_env_and_uses_run_default_private_dir(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """Review 2: cmr deid calls neither get_paths() nor load_config()."""
+    """Checks that cmr deid calls neither get_paths() nor load_config()."""
     import cmr.cli as cli_mod
 
     def _forbidden(*args, **kwargs):
@@ -559,11 +558,10 @@ def test_cli_deid_does_not_read_env_and_uses_run_default_private_dir(
     assert cli_main(["deid", "check", str(tmp_path / "out")]) == 0
 
 
-# Round 4 review regressions.
 
 
 def test_names_found_in_one_file_are_replaced_in_every_file(tmp_path: Path) -> None:
-    """Review 4: a name after a label in a.txt is also replaced in b.txt and c.csv."""
+    """Checks that a name after a label in a.txt is also replaced in b.txt and c.csv."""
     in_dir = tmp_path / "in"
     in_dir.mkdir()
     (in_dir / "a.txt").write_text("姓名：王小明\n", encoding="utf-8")
@@ -579,13 +577,13 @@ def test_names_found_in_one_file_are_replaced_in_every_file(tmp_path: Path) -> N
             assert "王小明" not in body and "Jane Roe" not in body
     rep = json.loads((out_dir / "report.json").read_text(encoding="utf-8"))
     assert rep["names_checked_by"] == "batch_labels_only"
-    # The batch name list is not written anywhere.
+    # Checks that the tool writes the batch name list nowhere.
     priv_map = (tmp_path / "priv" / "id_map.json").read_text(encoding="utf-8")
     assert "batch" not in priv_map
 
 
 def test_dicom_patient_name_parts_are_checked_in_kept_text(tmp_path: Path) -> None:
-    """Review 4: a DICOM PatientName in kept text (SequenceName) is not passed as clean."""
+    """Checks that a DICOM PatientName in kept text (SequenceName) is not passed as clean."""
     pytest.importorskip("pydicom")
     from .test_dicom import _make_synthetic_dicom
 
@@ -607,7 +605,7 @@ def test_dicom_patient_name_parts_are_checked_in_kept_text(tmp_path: Path) -> No
 def test_standalone_check_states_its_name_limit(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Review 4: check without --dict says that names are only partly checked."""
+    """Checks that a check without --dict says that names are only partly checked."""
     in_file = tmp_path / "x.txt"
     in_file.write_text("Clean note.\n", encoding="utf-8")
     code = cli_main(["deid", "check", str(in_file)])
@@ -618,7 +616,7 @@ def test_standalone_check_states_its_name_limit(
 
 
 def test_csv_yes_cell_does_not_quarantine_dicom(tmp_path: Path) -> None:
-    """Review 5 suggestion: a name-column value "yes" is not a batch name."""
+    """Checks that a name-column value "yes" is not a batch name."""
     pytest.importorskip("pydicom")
     from .test_dicom import _make_synthetic_dicom
 

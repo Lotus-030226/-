@@ -1,4 +1,4 @@
-"""Shared fixtures for the module 5 tests: no network, no oMLX, no real LLM, no .env."""
+"""Provides shared fixtures for the module 5 tests: no network, no oMLX, no real LLM, no .env."""
 from __future__ import annotations
 
 from copy import deepcopy
@@ -43,12 +43,12 @@ def load_fixture(name: str) -> dict[str, Any]:
 
 @pytest.fixture
 def fixture_input():
-    """Return a deep copy of a fixture by file name."""
+    """Returns a deep copy of a fixture by file name."""
     return lambda name: deepcopy(load_fixture(name))
 
 
 class FakeClient:
-    """A stand-in for the oMLX client. It checks the sealed prompt like the real client does before it sends."""
+    """Stands in for the oMLX client. It checks the sealed prompt like the real client does before it sends."""
 
     provider = "omlx"
 
@@ -89,7 +89,7 @@ def fake_client_cls():
 
 @pytest.fixture
 def make_factory():
-    """Return (factory, calls). The factory hands out the given client and records each call."""
+    """Returns (factory, calls). The factory hands out the given client and records each call."""
 
     def build(client: Any):
         calls: list[tuple[dict, dict, dict]] = []
@@ -115,7 +115,7 @@ PASSAGES = [
 
 @pytest.fixture
 def index_dir(tmp_path: Path) -> Path:
-    """A small offline index (hashing embedder, six passages) with the manifest generate() reads."""
+    """Provides a small offline index (hashing embedder, six passages) with the manifest that generate() reads."""
     path = tmp_path / "index"
     index = VectorIndex(path, embedder=HashingEmbedder())
     index.upsert_passages(
@@ -142,7 +142,13 @@ def index_dir(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def arms_config(tmp_path: Path) -> Path:
-    """An arms config with a local arm D, a cloud arm G, a local arm without RAG (B) and a fake local arm on a cloud place."""
+    """Provides an arms config with four arms.
+
+    - a local arm D
+    - a cloud arm G
+    - a local arm without RAG (B)
+    - a fake local arm on a cloud place
+    """
     text = """
 defaults:
   temperature: 0.0

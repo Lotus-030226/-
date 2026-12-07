@@ -1,6 +1,6 @@
-"""Generic static HTML experiment report (no project imports; reads an MLflow store).
+"""Builds a generic static HTML experiment report from an MLflow store. It has no project imports.
 
-The page is one self-contained HTML file: ablation ladder, seed groups, run table, learning curves.
+The page is one self-contained HTML file with an ablation ladder, seed groups, a run table, and learning curves.
 All labels come from the config, so a project can use any language.
 """
 from __future__ import annotations
@@ -57,7 +57,7 @@ def _client(local_root: Path | str | None):
 
 
 def collect_runs(client: Any, experiments: Sequence[str]) -> dict[str, dict[str, Any]]:
-    """Return finished runs keyed by run name (newest run wins when names repeat)."""
+    """Returns finished runs keyed by run name (newest run wins when names repeat)."""
     ids = [e.experiment_id for e in client.search_experiments() if not experiments or e.name in experiments]
     runs = client.search_runs(ids, filter_string="attributes.status = 'FINISHED'", order_by=["attributes.start_time ASC"], max_results=2000)
     out: dict[str, dict[str, Any]] = {}
@@ -73,7 +73,7 @@ def _mean_history(client: Any, run_id: str, key: str) -> float | None:
 
 
 def ladder_rows(runs: Mapping[str, Any], ladder: Sequence[Mapping[str, str]], metric: str, noise: float, higher_is_better: bool = True, step_tag: str = "ablation_step") -> list[dict[str, Any]]:
-    """Build ladder rows with change against the previous step and a beyond-noise flag."""
+    """Builds ladder rows with change against the previous step and a beyond-noise flag."""
     rows: list[dict[str, Any]] = []
     prev: float | None = None
     for item in ladder:
@@ -89,7 +89,7 @@ def ladder_rows(runs: Mapping[str, Any], ladder: Sequence[Mapping[str, str]], me
 
 
 def rank_marks(values: Sequence[float | None], higher_is_better: bool = True) -> tuple[int | None, int | None]:
-    """Return the index of the best and second best value."""
+    """Returns the index of the best and second best value."""
     idx = [i for i, v in enumerate(values) if v is not None]
     idx.sort(key=lambda i: values[i], reverse=higher_is_better)  # type: ignore[arg-type,return-value]
     return (idx[0] if idx else None, idx[1] if len(idx) > 1 else None)
@@ -130,7 +130,7 @@ def _cell(text: str, best: bool, second: bool) -> str:
 
 
 def build_report(config: Mapping[str, Any], local_root: Path | str | None = None) -> str:
-    """Return the report HTML for a report config."""
+    """Returns the report HTML for a report config."""
     import time
 
     t = {**DEFAULT_TEXT, **dict(config.get("text", {}))}

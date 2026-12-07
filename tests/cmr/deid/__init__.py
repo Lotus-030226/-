@@ -1,1 +1,1 @@
-"""Tests for cmr.deid modules."""
+"""Tests the cmr.deid modules."""

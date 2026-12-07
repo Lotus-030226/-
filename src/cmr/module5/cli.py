@@ -1,4 +1,4 @@
-"""Command line helper: uv run python -m cmr.module5.cli <input.json> [--arm D] [--index-dir DIR].
+"""Runs module 5 from the command line: uv run python -m cmr.module5.cli <input.json> [--arm D] [--index-dir DIR].
 
 It prints the dict that generate() returns. It calls the local oMLX model of the arm, so start oMLX first.
 """

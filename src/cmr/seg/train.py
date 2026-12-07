@@ -93,7 +93,7 @@ _SLICE_NAME_RE = re.compile(r"^(?P<vol>.+)_slice(?P<idx>\d+)\.pt$")
 
 
 def _slice_volume_key(path: Path, meta: dict[str, Any]) -> tuple[tuple[str, str], int]:
-    """Return ((patient, frame), slice_index) for grouping slices in one volume."""
+    """Returns ((patient, frame), slice_index) for grouping slices in one volume."""
     match = _SLICE_NAME_RE.match(path.name)
     vol_from_name = match.group("vol") if match else path.stem
     patient = str(meta.get("patient", ""))
@@ -341,7 +341,7 @@ def build_train_dataset(
     slice_context: int = 1,
     case_log: list[list[str]] | None = None,
 ) -> tuple[ACDCDataset | CombinedSliceDataset, torch.Tensor | None, int]:
-    """Build the training dataset from ACDC train plus optional extra sources."""
+    """Builds the training dataset from ACDC train plus optional extra sources."""
     acdc_set = ACDCDataset(Path(data_dir) / "train", limit=limit, slice_context=slice_context)
     if not extra_sources:
         return acdc_set, None, 0
@@ -397,7 +397,7 @@ def build_train_loader(
     num_classes: int = 4,
     source_weights: torch.Tensor | None = None,
 ) -> DataLoader:
-    """Build the training DataLoader with optional per-slice sampling weights."""
+    """Builds the training DataLoader with optional per-slice sampling weights."""
     if oversample_small or source_weights is not None:
         if oversample_small:
             sample_weights = compute_oversample_weights(
@@ -439,7 +439,7 @@ def compute_oversample_weights(
     min_pixels: int = 150,
     small_weight: float = 2.0,
 ) -> torch.Tensor:
-    """Compute per-slice sampling weights from training labels only."""
+    """Computes per-slice sampling weights from training labels only."""
     weights = torch.ones(labels.size(0), dtype=torch.double)
     flat = labels.reshape(labels.size(0), -1)
     small_mask = torch.zeros(labels.size(0), dtype=torch.bool)
@@ -458,7 +458,7 @@ def apply_intensity_aug(
     shift_range: tuple[float, float] = (-0.1, 0.1),
     gamma_range: tuple[float, float] = (0.7, 1.5),
 ) -> torch.Tensor:
-    """Apply random scale, shift, and gamma jitter per sample without flips."""
+    """Applies random scale, shift, and gamma jitter per sample without flips."""
     if not (0.0 <= prob <= 1.0):
         raise ValueError(f"prob must be in [0, 1], got {prob}")
     n = images.size(0)
@@ -470,7 +470,7 @@ def apply_intensity_aug(
     shift = torch.empty(n, device=device, dtype=images.dtype).uniform_(*shift_range).view(n, 1, 1, 1)
     shifted = images * scale + shift
 
-    # Normalize each sample to [0, 1], apply gamma, and restore its min and max.
+    # Normalizes each sample to [0, 1], applies gamma, and restores its min and max.
     x_min = shifted.amin(dim=(1, 2, 3), keepdim=True)
     x_max = shifted.amax(dim=(1, 2, 3), keepdim=True)
     span = x_max - x_min
@@ -490,7 +490,7 @@ def augment_batch(
     prob: float,
     translate_frac: float = 0.0,
 ) -> tuple[torch.Tensor, torch.Tensor]:
-    """Apply random rotation, scale, and optional shift per sample without flips."""
+    """Applies random rotation, scale, and optional shift per sample without flips."""
     if translate_frac < 0.0:
         raise ValueError(f"translate_frac must be >= 0, got {translate_frac}")
     n = images.size(0)
@@ -538,7 +538,7 @@ def augment_batch(
 
 
 def git_commit_hash(root: Path = PROJECT_ROOT) -> str | None:
-    """Return short git commit hash, or fall back to CMR_GIT_COMMIT."""
+    """Returns short git commit hash, or falls back to CMR_GIT_COMMIT."""
     try:
         proc = subprocess.run(
             ["git", "-C", str(root), "rev-parse", "--short", "HEAD"],
@@ -556,7 +556,7 @@ def git_commit_hash(root: Path = PROJECT_ROOT) -> str | None:
 
 
 def compute_split_hash(data_dir: Path) -> str:
-    """Return SHA-256 of canonical JSON in preprocess_split.json, or raw bytes if invalid JSON."""
+    """Returns SHA-256 of canonical JSON in preprocess_split.json, or raw bytes if invalid JSON."""
     split_file = data_dir / "preprocess_split.json"
     if not split_file.is_file():
         raise FileNotFoundError(
@@ -572,7 +572,7 @@ def compute_split_hash(data_dir: Path) -> str:
 
 
 def make_run_dir(runs_root: Path, name: str | None = None) -> Path:
-    """Create outputs/runs/<name> without reusing an existing directory."""
+    """Creates outputs/runs/<name> without reusing an existing directory."""
     if name is not None:
         validate_safe_name(name, "run name")
     stem = name or time.strftime("unet-%Y%m%d-%H%M%S")
@@ -589,7 +589,7 @@ def make_run_dir(runs_root: Path, name: str | None = None) -> Path:
 
 
 def _atomic_torch_save(payload: dict[str, Any], dest: Path) -> None:
-    """Save a PyTorch checkpoint atomically via a temp file in the same folder."""
+    """Saves a PyTorch checkpoint atomically via a temp file in the same folder."""
     with tempfile.NamedTemporaryFile(
         prefix=f".{dest.name}.tmp-", dir=dest.parent, delete=False
     ) as handle:
@@ -603,7 +603,7 @@ def _atomic_torch_save(payload: dict[str, Any], dest: Path) -> None:
 
 
 def _atomic_write_text(dest: Path, text: str) -> None:
-    """Write text atomically via a temp file in the same folder."""
+    """Writes text atomically via a temp file in the same folder."""
     with tempfile.NamedTemporaryFile(
         mode="w", encoding="utf-8", prefix=f".{dest.name}.tmp-", dir=dest.parent, delete=False
     ) as handle:
@@ -651,7 +651,7 @@ def evaluate_loader(
     criterion: nn.Module,
     device_cfg: DeviceConfig,
 ) -> tuple[float, np.ndarray]:
-    """Compute validation loss and global confusion matrix over loader."""
+    """Computes validation loss and global confusion matrix over loader."""
     model.eval()
     total_loss = 0.0
     cm = np.zeros((4, 4), dtype=np.int64)
@@ -691,7 +691,7 @@ def _sanitize_json(value: Any) -> Any:
 
 
 def _sync_device(cfg_device: DeviceConfig) -> None:
-    """Synchronize CUDA or MPS before reading wall-clock timers."""
+    """Synchronizes CUDA or MPS before reading wall-clock timers."""
     if cfg_device.device.type == "cuda" and torch.cuda.is_available():
         torch.cuda.synchronize(cfg_device.device)
     elif (
@@ -703,7 +703,7 @@ def _sync_device(cfg_device: DeviceConfig) -> None:
 
 
 def _peak_memory_mb(cfg_device: DeviceConfig) -> float | None:
-    """Return peak memory usage in MB for CUDA, MPS, or host process."""
+    """Returns peak memory usage in MB for CUDA, MPS, or host process."""
     try:
         if cfg_device.device.type == "cuda" and torch.cuda.is_available():
             return float(torch.cuda.max_memory_allocated(cfg_device.device) / (1024**2))
@@ -741,7 +741,7 @@ def train_unet(
     evaluate_test: bool = True,
     epoch_callback: Callable[[int, dict[str, float]], None] | None = None,
 ) -> Path:
-    """Train 2D U-Net and write best.pt, config.yaml, history.csv, tb/, curves.png, metrics.json."""
+    """Trains 2D U-Net and writes best.pt, config.yaml, history.csv, tb/, curves.png, metrics.json."""
     seed = int(config.get("seed", 42))
 
     model_cfg = config.get("model", config)
@@ -770,7 +770,7 @@ def train_unet(
         raise ValueError(f"train.slice_context must be 1 or 3, got {slice_context}")
     if translate_frac < 0.0:
         raise ValueError(f"train.translate_frac must be >= 0, got {translate_frac}")
-    # Validate loss and extra-source options before creating the run directory.
+    # Validates loss and extra-source options before creating the run directory.
     criterion = DiceCELoss(
         num_classes,
         ce_weight,
@@ -798,7 +798,7 @@ def train_unet(
 
     run_dir = make_run_dir(Path(runs_dir), run_name)
 
-    # Set up tracking before seeding so tracking never touches RNG state.
+    # Sets up tracking before seeding so tracking never touches RNG state.
     owns_tracker = tracker is None
     env_tags: dict[str, str] = {}
     if track or tracker is not None:
@@ -1287,7 +1287,7 @@ def train_unet_seeds(
     experiment_name: str = "cmr-unet2d",
     evaluate_test: bool = True,
 ) -> dict[str, Any]:
-    """Train 2D U-Net across multiple seeds under one group tag and summarize mean ± SD."""
+    """Trains 2D U-Net across multiple seeds under one group tag and summarizes mean ± SD."""
     resolved_group = (
         validate_safe_name(group_name, "group name")
         if group_name is not None

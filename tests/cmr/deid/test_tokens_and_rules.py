@@ -1,4 +1,4 @@
-"""Tests for token generation, private permissions, and rule validators."""
+"""Tests token generation, private permissions, and rule validators."""
 from __future__ import annotations
 
 import json
@@ -23,12 +23,12 @@ from cmr.deid.tokens import TokenStore
     ],
 )
 def test_taiwan_id_checksum(candidate: str, expected: bool) -> None:
-    """Validate Taiwan national ID checksum acceptance and rejection."""
+    """Validates Taiwan national ID checksum acceptance and rejection."""
     assert is_valid_taiwan_id(candidate) is expected
 
 
 def test_token_store_stability_and_permissions(tmp_path: Path) -> None:
-    """Create 0600 salt and id_map files and keep tokens deterministic across reloads."""
+    """Creates 0600 salt and id_map files and keeps tokens deterministic across reloads."""
     priv = tmp_path / "private"
     store1 = TokenStore(private_dir=priv)
     tok_a = store1.tokenize("99887766", "id")
@@ -54,7 +54,7 @@ def test_token_store_stability_and_permissions(tmp_path: Path) -> None:
 
 
 def test_token_store_dry_run_writes_nothing(tmp_path: Path) -> None:
-    """Ensure dry_run creates neither salt.key nor id_map.json."""
+    """Ensures dry_run creates neither salt.key nor id_map.json."""
     priv = tmp_path / "private_dry"
     store = TokenStore(private_dir=priv, dry_run=True)
     tok = store.tokenize("Alice Example", "name")
@@ -64,7 +64,7 @@ def test_token_store_dry_run_writes_nothing(tmp_path: Path) -> None:
 
 
 def test_token_collision_raises(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Review item 12: two values with one token raise instead of overwriting the map."""
+    """Checks that two values with one token raise instead of overwriting the map."""
     from cmr.deid.tokens import TokenCollisionError
 
     store = TokenStore(private_dir=tmp_path / "priv")
@@ -81,7 +81,7 @@ def test_token_collision_raises(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
 
 
 def test_save_restores_private_mode(tmp_path: Path) -> None:
-    """Review 2 suggestion: save() sets mode 0600 again on existing private files."""
+    """Checks that save() sets mode 0600 again on existing private files."""
     store = TokenStore(private_dir=tmp_path / "priv")
     store.tokenize("Some Value", "name")
     store.save()

@@ -31,7 +31,7 @@ from cmr.utils.device import get_device_config
 
 
 def _make_ring_mask(shape_xyz: tuple[int, int, int]) -> np.ndarray:
-    """Create a 3D M&Ms mask with LV (1) inside MYO (2) and RV (3) beside MYO."""
+    """Creates a 3D M&Ms mask with LV (1) inside MYO (2) and RV (3) beside MYO."""
     h, w, z = shape_xyz
     mask = np.zeros((h, w, z), dtype=np.uint8)
     cy, cx = h // 2, w // 2
@@ -56,11 +56,11 @@ def _write_4d_case(
     marker_pos: tuple[int, int] | None = None,
     gt_shape_xyz: tuple[int, int, int] | None = None,
 ) -> None:
-    """Write synthetic 4D image and label NIfTI files for one M&Ms case."""
+    """Writes synthetic 4D image and label NIfTI files for one M&Ms case."""
     case_dir.mkdir(parents=True, exist_ok=True)
     rng = np.random.default_rng(seed)
     img_4d = rng.normal(50.0, 5.0, size=(*shape_xyz, n_frames)).astype(np.float32)
-    # Give ED and ES distinct mean intensities so tests can verify frame selection.
+    # Gives ED and ES distinct mean intensities so tests can verify frame selection.
     if 0 <= ed < n_frames:
         img_4d[:, :, :, ed] += 20.0
     if 0 <= es < n_frames:
@@ -87,7 +87,7 @@ def _write_4d_case(
 
 
 def _write_mnms_csv(raw_dir: Path, rows: list[dict[str, Any]]) -> Path:
-    """Write a UTF-8 BOM CSV with M&Ms columns."""
+    """Writes a UTF-8 BOM CSV with M&Ms columns."""
     fieldnames = [
         "External code",
         "VendorName",
@@ -113,7 +113,7 @@ def _write_mnms_csv(raw_dir: Path, rows: list[dict[str, Any]]) -> Path:
 
 
 def _make_fake_mnms_tree(root: Path) -> tuple[Path, Path]:
-    """Create a small synthetic M&Ms directory with labeled, unlabeled, and edge cases."""
+    """Creates a small synthetic M&Ms directory with labeled, unlabeled, and edge cases."""
     raw_dir = root / "mnms_raw"
     raw_dir.mkdir(parents=True, exist_ok=True)
     rows = [
@@ -211,7 +211,7 @@ def _make_fake_mnms_tree(root: Path) -> tuple[Path, Path]:
 
 
 def _make_preprocessed_acdc_dir(base_dir: Path, *, size: int = 32, n_train: int = 4, n_val: int = 2) -> Path:
-    """Create a small synthetic preprocessed ACDC folder with train/, val/, and split JSON."""
+    """Creates a small synthetic preprocessed ACDC folder with train/, val/, and split JSON."""
     rng = np.random.default_rng(100)
     for split, count in (("train", n_train), ("val", n_val)):
         split_dir = base_dir / split
@@ -247,7 +247,7 @@ def _make_fake_extra_dir(
     cases: list[tuple[str, str, int]],
     size: int = 32,
 ) -> tuple[Path, str]:
-    """Create a fake preprocessed extra folder with train/ slices and manifest."""
+    """Creates a fake preprocessed extra folder with train/ slices and manifest."""
     train_dir = base_dir / "train"
     train_dir.mkdir(parents=True, exist_ok=True)
     rng = np.random.default_rng(200)
@@ -357,7 +357,7 @@ def test_preprocess_mnms_synthetic_tree(tmp_path: Path) -> None:
     assert skipped_phase_reasons[("C002", "ES")] == "empty_label"
     assert skipped_phase_reasons[("C003", "ES")] == "phase_index_out_of_range"
 
-    # Check slice file names, tensor shapes, dtypes, metadata keys, and remapped labels.
+    # Checks slice file names, tensor shapes, dtypes, metadata keys, and remapped labels.
     pt_files = sorted((out_dir / "train").glob("*.pt"))
     assert len(pt_files) == 8
     c001_ed_path = out_dir / "train" / "C001_frameED_slice00.pt"
@@ -417,7 +417,7 @@ def test_preprocess_mnms_warns_on_low_lv_myo_contact_and_cli(
             }
         ],
     )
-    # Place M&Ms label 1 (remapped LV=3) far away from MYO=2 so contact fraction is 0.
+    # Places M&Ms label 1 (remapped LV=3) far away from MYO=2 so contact fraction is 0.
     separated = np.zeros((24, 24, 2), dtype=np.uint8)
     separated[2:6, 2:6, :] = 1
     separated[16:20, 16:20, :] = 2
@@ -501,7 +501,7 @@ def test_extra_sources_fraction_vendor_filter_and_slice_context(tmp_path: Path) 
     assert run_a.selected_cases == run_b.selected_cases
     assert len(run_a.selected_cases) == 3
     assert run_a.n_slices == 6
-    # Verify whole cases: each selected case contributes all 2 of its slices.
+    # Verifies whole cases: each selected case contributes all 2 of its slices.
     for cid in run_a.selected_cases:
         assert sum(name.startswith(f"{cid}_") for name in run_a.filenames) == 2
 

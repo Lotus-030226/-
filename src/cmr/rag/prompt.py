@@ -1,4 +1,4 @@
-"""De-identification, fixed prompt construction, JSON repair, and schema checks."""
+"""Provides de-identification, fixed prompt construction, JSON repair and schema checks."""
 from __future__ import annotations
 
 from copy import deepcopy
@@ -20,7 +20,7 @@ if TYPE_CHECKING:
 
 INPUT_LEVELS = ("measurements_only", "with_classifier")
 # Level of the module 5 report prompts. Only build_report_messages creates sealed prompts at this level.
-# INPUT_LEVELS stays as it was: the experiment code (run_arm, build_messages) still rejects the report level.
+# The experiment code (run_arm, build_messages) rejects the report level.
 REPORT_INPUT_LEVEL = "report_module5"
 # Level of the support judge prompts. Only build_judge_messages creates sealed prompts at this level.
 JUDGE_INPUT_LEVEL = "support_judge"
@@ -74,14 +74,14 @@ _SCAN_LOCAL_PATH_RE = re.compile(
     r"/Users/|/home/|/mnt/[a-z]/|[A-Za-z]:\\\\?Users\\\\?|\bdata[/\\]ACDC\b|\bdata[/\\]external\b",
     re.IGNORECASE,
 )
-# Digit lookarounds, not \b: a date that touches CJK text ("檢查日2023-03-04") has no word boundary.
+# Uses digit lookarounds, not \b. A date that touches CJK text ("檢查日2023-03-04") has no word boundary.
 _SCAN_DATE_RE = re.compile(
     r"(?<!\d)(?:19|20)\d{2}[-/.](?:0?[1-9]|1[0-2])[-/.](?:0?[1-9]|[12]\d|3[01])(?!\d)"
     r"|(?<!\d)(?:0?[1-9]|[12]\d|3[01])[-/.](?:0?[1-9]|1[0-2])[-/.](?:19|20)\d{2}(?!\d)"
     r"|(?<!\d)(?:0?[1-9]|1[0-2])[-/.](?:0?[1-9]|[12]\d|3[01])[-/.](?:19|20)\d{2}(?!\d)"
     r"|(?<!\d)(?:19|20)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])(?!\d)"
 )
-# Date forms in Chinese text. Only the report builder uses them (extra strict, non-passage text only).
+# Date forms in Chinese text. Only the report builder uses them, on non-passage text.
 _REPORT_DATE_RES = (
     re.compile(r"(?<!\d)\d{2,4}\s*年\s*\d{1,2}\s*月(?:\s*\d{1,2}\s*[日號])?"),
     re.compile(r"(?<!\d)\d{1,2}\s*月\s*\d{1,2}\s*[日號]"),
@@ -227,7 +227,7 @@ def _check_prompt_fields(
     input_level: Any,
     is_rag: Any,
 ) -> None:
-    """Validate field types, the anon_id format, and the input level."""
+    """Validates field types, the anon_id format, and the input level."""
     if type(system_prompt) is not str or type(user_prompt) is not str:
         raise ValueError("DeidentifiedPrompt text fields must be plain strings.")
     if type(anon_id) is not str or not _ANON_CASE_ID_RE.fullmatch(anon_id):
@@ -242,7 +242,7 @@ def _check_prompt_fields(
 
 
 def format_retrieved_passage(passage: Any) -> str:
-    """Format one passage the same way build_messages adds it to a prompt."""
+    """Formats one passage the same way build_messages adds it to a prompt."""
     passage_id = passage.passage_id
     doc_id = passage.doc_id
     heading = passage.heading
@@ -265,10 +265,13 @@ def scan_prompt_text(
     salts: Sequence[str] = (),
     secrets: Sequence[str] = (),
 ) -> dict[str, int]:
-    """Count forbidden patterns in the final prompt text.
+    """Counts forbidden patterns in the final prompt text.
 
-    The scan finds patient IDs, Sunnybrook IDs, ACDC label fields, Info.cfg content,
-    image or mapping file names, local paths, dates, salts, and registered secrets.
+    The scan finds these items:
+    - patient IDs, Sunnybrook IDs, ACDC label fields
+    - Info.cfg content
+    - image or mapping file names, local paths
+    - dates, salts, and registered secrets
     The date scan skips the retrieved guideline passages block only.
     """
     if type(system_prompt) is not str or type(user_prompt) is not str:
@@ -306,7 +309,7 @@ def scan_passage_text(
     salts: Sequence[str] = (),
     secrets: Sequence[str] = (),
 ) -> dict[str, int]:
-    """Scan one passage with the same rules as the prompt passages block."""
+    """Scans one passage with the same rules as the prompt passages block."""
     formatted = format_retrieved_passage(passage)
     return scan_prompt_text(
         "",
@@ -318,7 +321,7 @@ def scan_passage_text(
 
 @dataclass(frozen=True)
 class ParsedReport:
-    """Result of parsing, optionally repairing, and validating a model JSON response."""
+    """Holds the result of parsing, optionally repairing and validating a model JSON response."""
 
     valid_json: bool
     repaired: bool
@@ -330,7 +333,7 @@ class ParsedReport:
 
 
 def deidentify_case_id(case_id: str, salt: str = "") -> str:
-    """Hash a raw patient identifier with a salt into a short opaque case ID."""
+    """Hashes a raw patient identifier with a salt into a short opaque case ID."""
     payload = f"{salt}:{case_id}".encode("utf-8")
     digest = hashlib.sha256(payload).hexdigest()[:12]
     return f"case_{digest}"
@@ -349,7 +352,7 @@ def _strip_forbidden_keys(obj: Any, raw_id: str, anon_id: str) -> Any:
     if isinstance(obj, list):
         return [_strip_forbidden_keys(item, raw_id, anon_id) for item in obj]
     if isinstance(obj, str) and raw_id:
-        # Replace the raw ID in any letter case.
+        # Replaces the raw ID in any letter case.
         return re.sub(re.escape(raw_id), anon_id, obj, flags=re.IGNORECASE)
     if isinstance(obj, float) and not math.isfinite(obj):
         return None
@@ -357,7 +360,7 @@ def _strip_forbidden_keys(obj: Any, raw_id: str, anon_id: str) -> Any:
 
 
 def deidentify_case(case: dict[str, Any], *, salt: str = "") -> tuple[str, dict[str, Any]]:
-    """Replace raw patient IDs with a salted short hash and strip any dataset labels."""
+    """Replaces raw patient IDs with a salted short hash and strips any dataset labels."""
     raw_id = str(case.get("case_id", "")).strip()
     if not raw_id:
         raise ValueError("Case payload must include a non-empty case_id")
@@ -365,7 +368,7 @@ def deidentify_case(case: dict[str, Any], *, salt: str = "") -> tuple[str, dict[
     cleaned = _strip_forbidden_keys(deepcopy(case), raw_id, anon_id)
     cleaned["case_id"] = anon_id
 
-    # Keep AHA segment 17 explicitly unavailable.
+    # Marks AHA segment 17 as unavailable.
     if isinstance(cleaned.get("aha17"), list):
         for row in cleaned["aha17"]:
             if isinstance(row, dict) and row.get("segment_id") == 17:
@@ -398,7 +401,7 @@ def _mask_raw_ids(text: str) -> str:
 
 
 def _assert_deidentified_payload(obj: Any, *, path: str = "case") -> None:
-    """Verify that no raw patient ID and no forbidden label key remain in a case payload."""
+    """Verifies that no raw patient ID and no forbidden label key remain in a case payload."""
     safe_path = _mask_raw_ids(path)
     if isinstance(obj, dict):
         for key, val in obj.items():
@@ -426,7 +429,7 @@ def _assert_deidentified_payload(obj: Any, *, path: str = "case") -> None:
                 if not cid:
                     raise ValueError(f"Missing case_id at {safe_path}.case_id")
                 if not _ANON_CASE_ID_RE.fullmatch(cid):
-                    # Do not echo the raw ID in the error.
+                    # Never echo the raw ID in the error.
                     raise ValueError(
                         f"Raw patient ID or non de-identified case_id found at {safe_path}.case_id; "
                         "case_id must match ^case_[0-9a-f]{12}$. "
@@ -451,7 +454,7 @@ def _assert_deidentified_payload(obj: Any, *, path: str = "case") -> None:
 
 
 def _round_number(val: Any, ndigits: int = 2) -> float | None:
-    """Return a rounded finite number, or None for missing or non-numeric values."""
+    """Returns a rounded finite number, or None for missing or non-numeric values."""
     if val is None or isinstance(val, bool) or not isinstance(val, (int, float)):
         return None
     fval = float(val)
@@ -459,14 +462,14 @@ def _round_number(val: Any, ndigits: int = 2) -> float | None:
 
 
 def _short_text(val: Any) -> str | None:
-    """Keep only short plain strings. Drop other types."""
+    """Keeps only short plain strings. Drops other types."""
     if type(val) is str and len(val) <= 200:
         return val
     return None
 
 
 def _compact_metrics(clinical_metrics: Any) -> dict[str, Any]:
-    """Keep a strict whitelist of metric fields: value, unit, status, reason."""
+    """Keeps a strict whitelist of metric fields: value, unit, status, reason."""
     out: dict[str, Any] = {}
     if not isinstance(clinical_metrics, dict):
         return out
@@ -488,7 +491,7 @@ _QC_ALLOWED_KEYS = ("measurement_status", "aha_status")
 
 
 def _compact_qc(qc: Any) -> dict[str, Any]:
-    """Keep only the whitelisted QC status fields."""
+    """Keeps only the whitelisted QC status fields."""
     if not isinstance(qc, dict):
         return {}
     return {key: _short_text(qc.get(key)) for key in _QC_ALLOWED_KEYS if key in qc}
@@ -534,7 +537,7 @@ def _compact_aha17(rows: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def prepare_case_input(case: dict[str, Any], *, input_level: str) -> dict[str, Any]:
-    """Select measurements-only or measurements-plus-classifier fields for prompting."""
+    """Selects measurements-only or measurements-plus-classifier fields for prompting."""
     if type(input_level) is not str or input_level not in INPUT_LEVELS:
         raise ValueError(f"Unsupported input_level {input_level!r}; expected one of {INPUT_LEVELS}")
 
@@ -584,7 +587,7 @@ def prepare_case_input(case: dict[str, Any], *, input_level: str) -> dict[str, A
 
 
 def _init_prompt_api():
-    """Keep the process-local sealing key and prompt factory inside a closure."""
+    """Keeps the process-local sealing key and prompt factory inside a closure."""
     prompt_key = _py_secrets.token_bytes(32)
 
     def seal_fields(
@@ -615,7 +618,7 @@ def _init_prompt_api():
 
     @dataclass(frozen=True)
     class DeidentifiedPrompt:
-        """Sealed prompt. Only build_messages can create a valid instance.
+        """Holds a sealed prompt. Only build_messages can create a valid instance.
 
         The seal is an HMAC over all fields with a process-local random key.
         A changed field (for example with dataclasses.replace) breaks the seal.
@@ -645,12 +648,12 @@ def _init_prompt_api():
                 )
 
         def __iter__(self):
-            """Support (system_prompt, user_prompt) unpacking for inspection."""
+            """Unpacks the prompt as (system_prompt, user_prompt) for inspection."""
             yield self.system_prompt
             yield self.user_prompt
 
     def is_valid_deidentified_prompt(obj: Any) -> bool:
-        """Return True only for a DeidentifiedPrompt with a correct seal and a valid anon_id."""
+        """Returns True only for a DeidentifiedPrompt with a correct seal and a valid anon_id."""
         if type(obj) is not DeidentifiedPrompt:
             return False
         try:
@@ -672,7 +675,7 @@ def _init_prompt_api():
         input_level: str,
         retrieved_passages: Sequence[RetrievedPassage] | None = None,
     ) -> DeidentifiedPrompt:
-        """Build a sealed DeidentifiedPrompt across arms, adding the retrieval block only for RAG arms."""
+        """Builds a sealed DeidentifiedPrompt across arms, adding the retrieval block only for RAG arms."""
         _assert_deidentified_payload(case, path="case")
         is_rag = retrieved_passages is not None
         system_prompt = _BASE_SYSTEM_PROMPT + (_RAG_CITATION_ADDENDUM if is_rag else _NON_RAG_CITATION_ADDENDUM)
@@ -718,12 +721,13 @@ def _init_prompt_api():
         salts: Sequence[str] = (),
         secrets: Sequence[str] = (),
     ) -> DeidentifiedPrompt:
-        """Seal a module 5 report prompt (free-text report mode, no JSON candidate schema).
+        """Seals a module 5 report prompt (free-text report mode, no JSON candidate schema).
 
-        The caller writes the prompt text. This function does not trust it: it checks types, anon_id and
-        raw patient IDs, refuses a hidden passages marker, and scans the text with scan_prompt_text before it
-        seals. Any match raises ValueError. The date scan keeps its rule: it skips the passages block only.
-        Passage texts are scanned one by one, like in the experiment (the caller drops passages that hit).
+        The caller writes the prompt text. This function does not trust it.
+        It checks types, anon_id and raw patient IDs, and refuses a hidden passages marker.
+        It scans the text with scan_prompt_text before it seals. Any match raises ValueError.
+        The date scan skips the passages block only.
+        It scans passage texts one by one. The caller drops passages that hit.
         """
         for value in (system_prompt, case_text, passage_heading, closing):
             if type(value) is not str:
@@ -743,7 +747,7 @@ def _init_prompt_api():
 
         blocks: list[str] = []
         for number, (passage, header) in enumerate(zip(passages, headers), start=1):
-            format_retrieved_passage(passage)  # type check of the passage fields
+            format_retrieved_passage(passage)  # checks the types of the passage fields
             if sum(scan_passage_text(passage, salts=salts, secrets=secrets).values()) > 0:
                 raise ValueError("A retrieved passage failed the prompt scan; drop it before sealing.")
             blocks.append(f"[{number}] {header}\n{passage.text}")
@@ -753,7 +757,7 @@ def _init_prompt_api():
             [case_text, _PASSAGES_MARKER, "\n", passage_heading, "\n\n", "\n\n".join(blocks)]
             + (["\n\n", closing] if closing else [])
         )
-        # Strict scan of every part that is not a guideline passage (dates included).
+        # Scans every part that is not a guideline passage, dates included.
         strict_tail = "\n".join([passage_heading, *headers, closing])
         strict = scan_prompt_text(system_prompt, f"{case_text}\n{strict_tail}", salts=salts, secrets=secrets)
         full = scan_prompt_text(system_prompt, user_prompt, salts=salts, secrets=secrets)
@@ -764,7 +768,7 @@ def _init_prompt_api():
             raise ValueError(
                 f"Report prompt scan blocked the prompt: {total} forbidden match(es) detected ([REDACTED])"
             )
-        # Personal data in free text: the cmr.deid rules and the Chinese date forms, on all non-passage text.
+        # Scans all non-passage text for personal data with the cmr.deid rules and the Chinese date forms.
         from cmr.deid.text import check_string
 
         strict_text = unicodedata.normalize("NFKC", f"{system_prompt}\n{case_text}\n{strict_tail}")
@@ -788,10 +792,11 @@ def _init_prompt_api():
         salts: Sequence[str] = (),
         secrets: Sequence[str] = (),
     ) -> DeidentifiedPrompt:
-        """Seal a support judge prompt. Inputs: one claim text and one passage text. No case data.
+        """Seals a support judge prompt. Inputs: one claim text and one passage text. No case data.
 
-        The claim is scanned strictly (dates and personal data included). The passage is scanned like a
-        guideline passages block (the date scan skips it). Any match raises ValueError, so nothing is sent.
+        The scan is strict for the claim (dates and personal data included).
+        The passage gets the guideline passages block scan (the date scan skips it).
+        Any match raises ValueError, so nothing is sent.
         The anon_id is a hash of the two texts, not a patient value.
         """
         if type(claim) is not str or type(passage) is not str:
@@ -853,7 +858,7 @@ del _init_prompt_api
 
 
 def detect_refusal(raw_text: str) -> bool:
-    """Detect common refusal responses when the model declines to produce candidates."""
+    """Detects common refusal responses when the model declines to produce candidates."""
     text = (raw_text or "").strip()
     if not text:
         return True
@@ -861,7 +866,7 @@ def detect_refusal(raw_text: str) -> bool:
 
 
 def _strip_think_blocks(raw_text: str) -> tuple[str, bool]:
-    """Remove <think>...</think> reasoning blocks and flag unclosed think blocks."""
+    """Removes <think>...</think> reasoning blocks and flags unclosed think blocks."""
     cleaned = _THINK_BLOCK_RE.sub("", raw_text)
     unclosed = bool(_UNCLOSED_THINK_RE.search(cleaned))
     if unclosed:
@@ -883,7 +888,7 @@ def _extract_json_block(raw_text: str) -> str:
 
 
 def _raw_decode_report_object(text: str) -> dict[str, Any] | None:
-    """Return the first JSON object in text that has a 'candidates' key."""
+    """Returns the first JSON object in text that has a 'candidates' key."""
     decoder = json.JSONDecoder()
     pos = text.find("{")
     while pos != -1:
@@ -925,13 +930,13 @@ def _escape_newlines_in_strings(text: str) -> str:
 
 
 def _repair_json_structural(candidate: str) -> str:
-    """Repair unescaped newlines and trailing commas without altering curly quotes inside strings."""
+    """Repairs unescaped newlines and trailing commas without altering curly quotes inside strings."""
     fixed = _escape_newlines_in_strings(candidate)
     return re.sub(r",\s*([}\]])", r"\1", fixed)
 
 
 def _repair_json_with_quotes(candidate: str) -> str:
-    """Fallback repair that replaces curly quotes as well as newlines and trailing commas."""
+    """Repairs JSON as a fallback. It replaces curly quotes, newlines and trailing commas."""
     normalized = (
         candidate.replace("\u201c", '"')
         .replace("\u201d", '"')
@@ -975,7 +980,7 @@ def _validate_report_schema(data: Any) -> list[str]:
 
 
 def parse_and_repair_json(raw_text: str, *, finish_reason: str | None = None) -> ParsedReport:
-    """Parse a model response as JSON, repairing common formatting issues and separating truncation from refusal."""
+    """Parses a model response as JSON, repairing common formatting issues and separating truncation from refusal."""
     reason_norm = str(finish_reason or "").strip().upper()
     is_truncated = reason_norm in _TRUNCATED_FINISH_REASONS
     is_blocked = reason_norm in _REFUSAL_FINISH_REASONS
@@ -1020,13 +1025,13 @@ def parse_and_repair_json(raw_text: str, *, finish_reason: str | None = None) ->
     repaired = False
     last_exc: json.JSONDecodeError | None = None
 
-    # 1. Try plain json.loads on the response (with <think> already stripped).
+    # 1. Tries plain json.loads on the response (with <think> already stripped).
     try:
         data = json.loads(cleaned)
     except json.JSONDecodeError as exc:
         last_exc = exc
 
-    # 2. Try plain json.loads on the extracted JSON block before touching quotes.
+    # 2. Tries plain json.loads on the extracted JSON block before it touches quotes.
     if data is None:
         extracted = _extract_json_block(cleaned)
         for attempt_text in (
@@ -1041,7 +1046,7 @@ def parse_and_repair_json(raw_text: str, *, finish_reason: str | None = None) ->
             except json.JSONDecodeError as exc:
                 last_exc = exc
 
-    # 3. Decode the first complete JSON object that has "candidates".
+    # 3. Decodes the first complete JSON object that has "candidates".
     #    This skips stray braces in leftover reasoning text.
     if data is None:
         decoded = _raw_decode_report_object(cleaned)
@@ -1086,7 +1091,7 @@ def _clean_group_text(text: str) -> str:
 
 
 def _strip_diagnostic_modifiers(text: str) -> str:
-    """Remove parenthetical normal/negated modifiers and trailing 'without ...' clauses."""
+    """Removes parenthetical normal/negated modifiers and trailing 'without ...' clauses."""
     out = _PAREN_MODIFIER_RE.sub(" ", text)
     out = _WITHOUT_CLAUSE_RE.sub(" ", out)
     out = _NORMAL_MODIFIER_RE.sub(" ", out)
@@ -1099,16 +1104,16 @@ _NEGATION_RE = re.compile(
 
 
 def _find_group_matches(target_orig: str, target_cleaned: str) -> list[tuple[int, int, str]]:
-    """Find ACDC codes and clinical aliases with their positions."""
+    """Finds ACDC codes and clinical aliases with their positions."""
     matches: list[tuple[int, int, str]] = []
 
-    # Match uppercase ACDC codes in order of appearance.
+    # Matches uppercase ACDC codes in order of appearance.
     for m in re.finditer(r"(?<![A-Za-z0-9-])(NOR|MINF|DCM|HCM|RV|ARV|ARVC|ARVD)(?![A-Za-z0-9-])", target_orig):
         tok = m.group(1)
         mapped = "RV" if tok in ("ARV", "ARVC", "ARVD") else tok
         matches.append((m.start(), -(m.end() - m.start()), mapped))
 
-    # Match lowercase clinical aliases by position (longest match breaks ties at the same start).
+    # Matches lowercase clinical aliases by position (longest match breaks ties at the same start).
     for code, aliases in _CANDIDATE_SYNONYMS.items():
         for alias in aliases:
             pattern = rf"(?<![a-z0-9-]){re.escape(alias)}(?![a-z0-9-])"
@@ -1118,14 +1123,14 @@ def _find_group_matches(target_orig: str, target_cleaned: str) -> list[tuple[int
 
 
 def normalize_candidate_group(name: str | None) -> str | None:
-    """Map a candidate diagnosis label to an ACDC group code by head diagnosis position."""
+    """Maps a candidate diagnosis label to an ACDC group code by head diagnosis position."""
     if not name or not isinstance(name, str):
         return None
     full_cleaned = _clean_group_text(name)
     if not full_cleaned:
         return None
 
-    # Exact match on the full label takes priority.
+    # An exact match on the full label wins.
     for code in CLASSES:
         if full_cleaned == code.lower():
             return code
@@ -1142,8 +1147,8 @@ def normalize_candidate_group(name: str | None) -> str | None:
 
     matches = _find_group_matches(target_orig, target_cleaned)
     if not matches and target_cleaned != full_cleaned and not _NEGATION_RE.search(name):
-        # Stripping a modifier (for example "Normal LV") can leave only unmatched
-        # words. Then use the full label again (for example "Normal LV ejection fraction" -> NOR).
+        # Stripping a modifier (for example "Normal LV") can leave only unmatched words.
+        # Then the code uses the full label again (for example "Normal LV ejection fraction" -> NOR).
         matches = _find_group_matches(name, full_cleaned)
 
     if not matches:

@@ -1,4 +1,4 @@
-"""Tests for offline fallback, safe logging, idempotent sync, env tags, and model URIs."""
+"""Tests offline fallback, safe logging, idempotent sync, env tags, and model URIs."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -34,7 +34,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
 
 def test_offline_fallback_tags_run_when_server_unreachable(tmp_path: Path) -> None:
-    """Unreachable HTTP tracking URI falls back to local SQLite and tags cmr.offline=true."""
+    """Checks that unreachable HTTP tracking URI falls back to local SQLite and tags cmr.offline=true."""
     target = resolve_tracking_uri(
         env_uri="http://127.0.0.1:1",
         local_root=tmp_path,
@@ -77,7 +77,7 @@ def test_offline_fallback_tags_run_when_server_unreachable(tmp_path: Path) -> No
 
 
 def test_log_failure_warns_and_never_raises(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Mid-run MLflow errors emit a warning and allow execution to finish."""
+    """Checks that mid-run MLflow errors emit a warning and allow execution to finish."""
     sample_file = tmp_path / "note.txt"
     sample_file.write_text("hello", encoding="utf-8")
 
@@ -101,7 +101,7 @@ def test_log_failure_warns_and_never_raises(tmp_path: Path, monkeypatch: pytest.
 
 
 def test_sync_offline_runs_copies_once_with_history_nested_and_artifacts(tmp_path: Path) -> None:
-    """sync_offline_runs copies params, tags, metric history, nested links, and artifacts once."""
+    """Checks that sync_offline_runs copies params, tags, metric history, nested links, and artifacts once."""
     local_root = tmp_path / "local"
     remote_db = tmp_path / "remote" / "mlflow.db"
     remote_db.parent.mkdir(parents=True, exist_ok=True)
@@ -143,7 +143,7 @@ def test_sync_offline_runs_copies_once_with_history_nested_and_artifacts(tmp_pat
     assert parent_id in first.id_map
     assert child_id in first.id_map
 
-    # Verify remote store has full metric history, artifact, and remapped parent link.
+    # Verifies remote store has full metric history, artifact, and remapped parent link.
     remote_client = MlflowClient(tracking_uri=remote_uri)
     remote_parent = remote_client.get_run(first.id_map[parent_id])
     remote_child = remote_client.get_run(first.id_map[child_id])
@@ -156,7 +156,7 @@ def test_sync_offline_runs_copies_once_with_history_nested_and_artifacts(tmp_pat
     )
     assert downloaded.read_text(encoding="utf-8") == "epoch,loss\n1,0.5\n"
 
-    # Second sync must copy nothing new.
+    # Checks that the second sync copies nothing new.
     second = sync_offline_runs(
         local_root=local_root,
         remote_uri=remote_uri,
@@ -168,7 +168,7 @@ def test_sync_offline_runs_copies_once_with_history_nested_and_artifacts(tmp_pat
 
 
 def test_environment_tags_and_offline_ui_command(tmp_path: Path) -> None:
-    """collect_environment_tags gathers hardware/version/hash fields and UI command targets local DB."""
+    """Checks that collect_environment_tags gathers hardware/version/hash fields and UI command targets local DB."""
     manifest = tmp_path / "manifest.json"
     manifest.write_text('{"split": 1}\n', encoding="utf-8")
     lock = tmp_path / "uv.lock"
@@ -205,7 +205,7 @@ def test_environment_tags_and_offline_ui_command(tmp_path: Path) -> None:
 
 
 def test_register_and_resolve_models_uri(tmp_path: Path) -> None:
-    """Model Registry registration and models:/<name>@champion resolution work on local SQLite."""
+    """Checks that Model Registry registration and models:/<name>@champion resolution work on local SQLite."""
     weights = tmp_path / "best.pt"
     weights.write_bytes(b"synthetic-checkpoint-bytes")
 
@@ -226,7 +226,7 @@ def test_register_and_resolve_models_uri(tmp_path: Path) -> None:
 
 
 def test_system_metrics_flag_enabled_without_gpu(tmp_path: Path) -> None:
-    """Addendum I: system-metrics logging flag is enabled safely even on CPU-only machines."""
+    """Checks that the system-metrics logging flag is enabled safely even on CPU-only machines."""
     try:
         with SafeTracker(
             "sys-metrics-exp",
@@ -253,7 +253,7 @@ def test_system_metrics_flag_enabled_without_gpu(tmp_path: Path) -> None:
 
 
 def test_sync_from_imports_temp_store_once_and_tags_source(tmp_path: Path) -> None:
-    """Addendum J: import_runs_from_store (--from) copies a PC store once and skips repeats."""
+    """Checks that import_runs_from_store (--from) copies a PC store once and skips repeats."""
     pc_root = tmp_path / "pc_staging"
     mac_root = tmp_path / "mac_perm"
 
@@ -302,7 +302,7 @@ def test_sync_from_imports_temp_store_once_and_tags_source(tmp_path: Path) -> No
     )
     assert "0.91" in dl.read_text(encoding="utf-8")
 
-    # Second import on the exact same (unmodified) staging store must import nothing.
+    # Checks that a second import of the same unmodified staging store imports nothing.
     second = import_runs_from_store(
         pc_mlflow_dir,
         dest_root=mac_root,
@@ -315,7 +315,7 @@ def test_sync_from_imports_temp_store_once_and_tags_source(tmp_path: Path) -> No
 
 
 def test_pull_results_dry_run_prints_staging_path() -> None:
-    """Addendum J: pull_results.sh --dry-run prints outputs/_incoming/pc/ without SSH."""
+    """Checks that pull_results.sh --dry-run prints outputs/_incoming/pc/ without SSH."""
     script = PROJECT_ROOT / "scripts" / "pull_results.sh"
     proc = subprocess.run(
         ["bash", str(script), "--dry-run", "demo_run"],
@@ -330,7 +330,7 @@ def test_pull_results_dry_run_prints_staging_path() -> None:
     assert "cmr tracking merge-optuna --from" in proc.stdout
     assert proc.stdout.index("verify staging SHA-256") < proc.stdout.index("copy verified run")
 
-    # --cleanup-remote without a specific run_name must be rejected.
+    # Checks that the script rejects --cleanup-remote without a specific run_name.
     bad = subprocess.run(
         ["bash", str(script), "--dry-run", "--cleanup-remote"],
         capture_output=True,
@@ -342,7 +342,7 @@ def test_pull_results_dry_run_prints_staging_path() -> None:
 
 
 def test_checkpoint_hash_check_functions(tmp_path: Path) -> None:
-    """Addendum J: SHA-256 hash verification passes on intact files and catches corruption/missing."""
+    """Checks that SHA-256 hash verification passes on intact files and catches corruption/missing."""
     run_dir = tmp_path / "run_a"
     run_dir.mkdir(parents=True)
     ckpt = run_dir / "best.pt"
@@ -359,20 +359,20 @@ def test_checkpoint_hash_check_functions(tmp_path: Path) -> None:
     ok_m, err_m = verify_checkpoint_manifest(manifest, run_dir)
     assert ok_m is True and err_m == []
 
-    # Corrupt the file and confirm hash check catches it.
+    # Corrupts the file and checks that the hash check catches it.
     ckpt.write_bytes(b"corrupted-bytes")
     ok_bad, err_bad = verify_checkpoint_manifest(manifest, run_dir)
     assert ok_bad is False
     assert any("Hash mismatch" in msg for msg in err_bad)
 
-    # Missing file also fails cleanly.
+    # Checks that a missing file also fails cleanly.
     ok_miss, err_miss = verify_file_hashes({"missing.pt": hashes["best.pt"]}, run_dir)
     assert ok_miss is False
     assert any("Missing file" in msg for msg in err_miss)
 
 
 def test_system_metrics_are_written_to_the_resolved_store(tmp_path: Path) -> None:
-    """Regression: system metrics must go to the run's own store, not the MLflow default."""
+    """Checks that system metrics go to the store of the run, not to the MLflow default."""
     import time
 
     from mlflow.tracking import MlflowClient
@@ -397,7 +397,7 @@ def test_system_metrics_are_written_to_the_resolved_store(tmp_path: Path) -> Non
 
 
 def test_local_root_precedence_and_tracking_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Explicit local_root wins over TRACKING_LOCAL_ROOT; None falls back to env then cwd."""
+    """Checks that explicit local_root wins over TRACKING_LOCAL_ROOT; None falls back to env then cwd."""
     env_dir = tmp_path / "from_env"
     explicit_dir = tmp_path / "explicit"
     monkeypatch.setenv("TRACKING_LOCAL_ROOT", str(env_dir))
@@ -412,13 +412,13 @@ def test_local_root_precedence_and_tracking_root(tmp_path: Path, monkeypatch: py
 
 
 def test_merge_optuna_db_copies_new_and_merges_existing_idempotently(tmp_path: Path) -> None:
-    """merge_optuna_db copies new studies and merges unseen trials into existing studies once."""
+    """Checks that merge_optuna_db copies new studies and merges unseen trials into existing studies once."""
     pc_db = tmp_path / "pc_optuna.db"
     mac_db = tmp_path / "mac_optuna.db"
     pc_uri = sqlite_uri_for_path(pc_db)
     mac_uri = sqlite_uri_for_path(mac_db)
 
-    # Pre-existing Mac study with 1 trial.
+    # Creates a Mac study with 1 trial.
     mac_shared = optuna.create_study(study_name="shared_study", storage=mac_uri, direction="maximize")
     mac_shared.add_trial(
         optuna.trial.create_trial(
@@ -429,7 +429,7 @@ def test_merge_optuna_db_copies_new_and_merges_existing_idempotently(tmp_path: P
         )
     )
 
-    # PC DB has a brand-new study + shared_study with new uuid trial, legacy trial, and pruned trial.
+    # Creates a PC DB with a new study and a shared_study. The shared_study holds a new uuid trial, a trial without trial_uuid, and a pruned trial.
     pc_new = optuna.create_study(study_name="new_study", storage=pc_uri, direction="maximize")
     for idx, val in enumerate((0.82, 0.86)):
         pc_new.add_trial(
@@ -455,7 +455,7 @@ def test_merge_optuna_db_copies_new_and_merges_existing_idempotently(tmp_path: P
             params={"lr": 0.003},
             distributions={"lr": optuna.distributions.FloatDistribution(1e-4, 1e-2, log=True)},
             value=0.85,
-        )  # legacy trial without trial_uuid
+        )  # trial without trial_uuid
     )
     pc_shared.add_trial(
         optuna.trial.create_trial(
@@ -477,7 +477,7 @@ def test_merge_optuna_db_copies_new_and_merges_existing_idempotently(tmp_path: P
     assert len(loaded_new.trials) == 2
     assert len(loaded_shared.trials) == 4
 
-    # Second merge must be a complete no-op.
+    # Checks that the second merge is a complete no-op.
     second = merge_optuna_db(pc_db, dest_db=mac_db)
     assert second.studies_created == 0
     assert second.trials_added == 0
@@ -486,7 +486,7 @@ def test_merge_optuna_db_copies_new_and_merges_existing_idempotently(tmp_path: P
 
 
 def test_sha256_file_returns_none_on_oserror(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """sha256_file returns None instead of raising when a file cannot be opened."""
+    """Checks that sha256_file returns None instead of raising when a file cannot be opened."""
     target = tmp_path / "unreadable.bin"
     target.write_bytes(b"data")
 

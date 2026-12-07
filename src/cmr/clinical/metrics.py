@@ -97,7 +97,7 @@ def measurement(
     status: str = "pass",
     reason: str | None = None,
 ) -> dict[str, Any]:
-    """Build a structured measurement record. Missing metrics stay None, never zero."""
+    """Builds a structured measurement record. Missing metrics stay None, never zero."""
     if value is not None and (isinstance(value, bool) or not math.isfinite(float(value))):
         value, status, reason = None, "unavailable", "nonfinite_or_invalid_value"
     if value is None and status in ("pass", "warn"):
@@ -112,7 +112,7 @@ def measurement(
 
 
 def compute_bsa_mosteller(height_cm: float | None, weight_kg: float | None) -> float | None:
-    """Compute body surface area (m^2) using the Mosteller formula."""
+    """Computes body surface area (m^2) using the Mosteller formula."""
     if height_cm is None or weight_kg is None:
         return None
     if not (math.isfinite(height_cm) and math.isfinite(weight_kg)):
@@ -131,7 +131,7 @@ def measure_global(
     weight_kg: float | None = None,
     coverage_complete: bool = False,
 ) -> dict[str, dict[str, Any]]:
-    """Compute global biventricular volumes, EF, LV mass (1.05 g/mL), BSA, and G11 features."""
+    """Computes global biventricular volumes, EF, LV mass (1.05 g/mL), BSA, and G11 features."""
     ed = np.asarray(ed_mask)
     es = np.asarray(es_mask)
     aff = np.asarray(affine, dtype=float)
@@ -244,7 +244,7 @@ def measure_global(
 
 
 def valid_aha_regions(rows: list[dict[str, Any]], key: str) -> list[dict[str, Any]]:
-    """Return valid AHA segments 1..16 with finite values for key."""
+    """Returns valid AHA segments 1..16 with finite values for key."""
     return [
         r
         for r in rows
@@ -260,7 +260,7 @@ def summarize_regional(
     rows: list[dict[str, Any]],
     local_ed_samples: list[float] | np.ndarray | None = None,
 ) -> dict[str, dict[str, Any]]:
-    """Summarize AHA 1..16 thickness and wall thickening into scalar regional features."""
+    """Summarizes AHA 1..16 thickness and wall thickening into scalar regional features."""
     out: dict[str, dict[str, Any]] = {}
 
     def put(name: str, value: float | None, method: str, reason: str | None = None) -> None:
@@ -308,7 +308,7 @@ def summarize_regional(
 
 
 def extract_g11_values(features: dict[str, dict[str, Any]]) -> np.ndarray:
-    """Extract the 11 G11 numeric features as a 1D float64 array."""
+    """Extracts the 11 G11 numeric features as a 1D float64 array."""
     values: list[float] = []
     for name in G11_FEATURES:
         entry = features.get(name, {})
@@ -320,7 +320,7 @@ def extract_g11_values(features: dict[str, dict[str, Any]]) -> np.ndarray:
 
 
 def feature_values_dict(features: dict[str, dict[str, Any]]) -> dict[str, float | None]:
-    """Return a flat mapping from feature name to scalar value (or None)."""
+    """Returns a flat mapping from feature name to scalar value (or None)."""
     return {name: entry.get("value") for name, entry in features.items()}
 
 
@@ -329,7 +329,7 @@ def paired_metric_errors(
     pred_cases: dict[str, dict[str, float | None]],
     metric_names: tuple[str, ...] | list[str],
 ) -> dict[str, dict[str, Any]]:
-    """Compute paired MAE, bias, and descriptive 95% LoA (prediction minus GT)."""
+    """Computes paired MAE, bias, and descriptive 95% LoA (prediction minus GT)."""
     case_ids = sorted(set(gt_cases) | set(pred_cases))
     summary: dict[str, dict[str, Any]] = {}
     for metric in metric_names:

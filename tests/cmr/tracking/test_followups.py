@@ -1,4 +1,4 @@
-"""Regression tests for tracking and timing follow-up items 1-7 and 9."""
+"""Tests tracking and timing regressions."""
 from __future__ import annotations
 
 import hashlib
@@ -55,7 +55,7 @@ def test_step1_import_state_partial_then_complete_and_reimport(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Partial runs stay re-importable and finished imports transition partial -> complete."""
+    """Checks that partial runs stay re-importable and finished imports transition partial -> complete."""
     src_dir, _, src_client = _make_mlflow_store(tmp_path, "src_mlflow")
     _, dst_uri, dst_client = _make_mlflow_store(tmp_path, "dst_mlflow")
 
@@ -66,7 +66,7 @@ def test_step1_import_state_partial_then_complete_and_reimport(
     src_client.log_metric(src_run_id, "val/dice", 0.85, step=1)
     src_client.set_terminated(src_run_id, status="FINISHED")
 
-    # Seed a leftover partial run in destination to simulate an interrupted earlier import.
+    # Seeds a leftover partial run in the destination to simulate an interrupted import.
     dst_exp = dst_client.create_experiment("cmr-followups")
     stale_partial = dst_client.create_run(
         experiment_id=dst_exp,
@@ -100,14 +100,14 @@ def test_step1_import_state_partial_then_complete_and_reimport(
     assert dest_run.data.tags.get("cmr.imported_run_id") == src_run_id
     assert dest_run.data.params.get("epochs") == "5"
 
-    # Second sync sees the completed run and skips it.
+    # Checks that the second sync sees the completed run and skips it.
     report_again = import_runs_from_store(src_dir, dest_uri=dst_uri, tag_prefix="cmr")
     assert report_again.copied == 0
     assert report_again.skipped_already_synced == 1
 
 
 def test_step2_merge_optuna_db_backup_only_on_new_trials_and_keep_latest_5(tmp_path: Path) -> None:
-    """Back up Mac DB only when new trials exist and keep only the latest 5 backups."""
+    """Checks that the Mac DB backup runs only when new trials exist and keeps only the latest 5 backups."""
     src_db = tmp_path / "src" / "optuna.db"
     dst_db = tmp_path / "dst" / "optuna.db"
     src_db.parent.mkdir(parents=True)
@@ -118,13 +118,13 @@ def test_step2_merge_optuna_db_backup_only_on_new_trials_and_keep_latest_5(tmp_p
     assert first.trials_added == 1
     assert first.backup_path is None  # Destination DB did not exist yet.
 
-    # Re-merging with zero new trials creates no backup.
+    # Checks that a re-merge with zero new trials creates no backup.
     noop = merge_optuna_db(src_db, dest_db=dst_db)
     assert noop.trials_added == 0
     assert noop.backup_path is None
     assert list(dst_db.parent.glob("optuna.db.bak-*")) == []
 
-    # Add 7 new trials across 7 merges; backups must stay capped at 5.
+    # Adds 7 new trials across 7 merges. Backups stay capped at 5.
     created_backups: list[Path] = []
     for step in range(1, 8):
         storage = sqlite_uri_for_path(src_db)
@@ -154,7 +154,7 @@ def test_step2_merge_optuna_db_backup_only_on_new_trials_and_keep_latest_5(tmp_p
     for kept in created_backups[-5:]:
         assert kept.is_file()
 
-    # Another no-op merge creates no new backup and preserves the 5 kept backups.
+    # Checks that another no-op merge creates no new backup and keeps the 5 backups.
     noop_after = merge_optuna_db(src_db, dest_db=dst_db)
     assert noop_after.trials_added == 0
     assert noop_after.backup_path is None
@@ -162,7 +162,7 @@ def test_step2_merge_optuna_db_backup_only_on_new_trials_and_keep_latest_5(tmp_p
 
 
 def test_step3_sync_skips_children_of_running_parent(tmp_path: Path) -> None:
-    """Child runs under a RUNNING parent are skipped until the parent terminates."""
+    """Checks that child runs under a RUNNING parent are skipped until the parent terminates."""
     src_dir, _, src_client = _make_mlflow_store(tmp_path, "src_mlflow")
     _, dst_uri, dst_client = _make_mlflow_store(tmp_path, "dst_mlflow")
 
@@ -190,7 +190,7 @@ def test_step3_sync_skips_children_of_running_parent(tmp_path: Path) -> None:
     assert first.skipped_running == 3
     assert set(first.id_map.keys()) == {standalone.info.run_id}
 
-    # Terminate parent, then sync again: parent and children import with intact links.
+    # Terminates parent, then sync again: parent and children import with intact links.
     src_client.set_terminated(parent.info.run_id, status="FINISHED")
     second = import_runs_from_store(src_dir, dest_uri=dst_uri, tag_prefix="cmr")
     assert second.copied == 3
@@ -205,12 +205,12 @@ def test_step3_sync_skips_children_of_running_parent(tmp_path: Path) -> None:
 
 
 def test_step4_run_remote_train_wait_ssh_poll_retry(tmp_path: Path) -> None:
-    """poll_remote_with_retry retries failed ssh polls 3 times with 5, 15, 45 s backoff."""
+    """Checks that poll_remote_with_retry retries failed ssh polls 3 times with 5, 15, 45 s backoff."""
     script_path = PROJECT_ROOT / "scripts" / "run_remote_train.sh"
     sleep_log = tmp_path / "sleeps.log"
     attempts_file = tmp_path / "attempts.txt"
 
-    # Case 1: two failures then success on retry 2.
+    # Case 1: two failures, then success on retry 2.
     shell_recover = f"""
 set -euo pipefail
 source "{script_path}"
@@ -244,7 +244,7 @@ printf '%s' "$out"
     assert sleep_log.read_text(encoding="utf-8").splitlines() == ["5", "15"]
     assert attempts_file.read_text(encoding="utf-8").strip() == "3"
 
-    # Case 2: all attempts fail -> 1 initial + 3 retries (sleep 5, 15, 45), then gives up.
+    # Case 2: all attempts fail (1 initial + 3 retries, sleep 5, 15, 45). Then the code gives up.
     shell_fail = f"""
 set -euo pipefail
 source "{script_path}"
@@ -275,7 +275,7 @@ poll_remote_with_retry "echo fail"
 
 
 def test_step5_check_run_dir_conflict_resolution_hint(tmp_path: Path) -> None:
-    """Conflict reasons tell the user how to resolve an incomplete Mac run folder."""
+    """Checks that conflict reasons tell the user how to resolve an incomplete Mac run folder."""
     staging_dir = tmp_path / "staging" / "run1"
     dest_dir = tmp_path / "dest" / "run1"
     staging_dir.mkdir(parents=True)
@@ -297,7 +297,7 @@ def test_step6_git_env_vars_fallback_and_shell_helper(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """run_remote_train.sh emits CMR_GIT_* and Python uses them when git is unavailable."""
+    """Checks that run_remote_train.sh emits CMR_GIT_* and Python uses them when git is unavailable."""
     script_path = PROJECT_ROOT / "scripts" / "run_remote_train.sh"
 
     # Shell helper reads git HEAD and dirty flag on Mac. Use a throwaway repository so the test
@@ -324,7 +324,7 @@ collect_local_git_env "{repo}"
     assert "CMR_GIT_COMMIT=" in proc.stdout
     assert "CMR_GIT_DIRTY=true" in proc.stdout or "CMR_GIT_DIRTY=false" in proc.stdout
 
-    # Python fallback when git executable is missing (PC without git).
+    # Tests the Python fallback when the git executable is missing (PC without git).
     def missing_git(*args, **kwargs):
         raise FileNotFoundError("git not installed")
 
@@ -348,7 +348,7 @@ collect_local_git_env "{repo}"
 
 
 def test_step7_split_sha256_canonical_json_and_raw_fallback(tmp_path: Path) -> None:
-    """compute_split_hash hashes canonical JSON and falls back to raw bytes on invalid JSON."""
+    """Checks that compute_split_hash hashes canonical JSON and falls back to raw bytes on invalid JSON."""
     dir_a = tmp_path / "split_a"
     dir_b = tmp_path / "split_b"
     dir_raw = tmp_path / "split_raw"
@@ -381,7 +381,7 @@ def test_step9_train_mps_synchronize_before_timing_reads(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """MPS calls torch.mps.synchronize() before each timing read while CUDA keeps cuda.synchronize()."""
+    """Checks that MPS calls torch.mps.synchronize() before each timing read while CUDA keeps cuda.synchronize()."""
     calls: list[str] = []
 
     fake_mps = SimpleNamespace(synchronize=lambda: calls.append("mps"))
@@ -397,7 +397,7 @@ def test_step9_train_mps_synchronize_before_timing_reads(
     _sync_device(mps_cfg)
     assert calls == ["mps"]
 
-    # CUDA path keeps calling torch.cuda.synchronize(device).
+    # Checks that the CUDA path keeps calling torch.cuda.synchronize(device).
     monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
     monkeypatch.setattr(torch.cuda, "synchronize", lambda dev=None: calls.append(f"cuda:{dev}"))
     cuda_cfg = DeviceConfig(
@@ -411,7 +411,7 @@ def test_step9_train_mps_synchronize_before_timing_reads(
     _sync_device(cuda_cfg)
     assert calls == ["mps", "cuda:cuda"]
 
-    # Also verify train_unet synchronizes MPS before timing reads when MPS is available.
+    # Also verifies that train_unet synchronizes MPS before timing reads when MPS is available.
     if hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
         monkeypatch.undo()
         events: list[str] = []

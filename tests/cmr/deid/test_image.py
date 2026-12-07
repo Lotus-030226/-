@@ -1,4 +1,4 @@
-"""Tests for PNG, JPEG, and TIFF metadata stripping."""
+"""Tests PNG, JPEG, and TIFF metadata stripping."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -10,13 +10,13 @@ from cmr.deid.rules import IMAGE_REVIEW_PIXEL_TEXT
 
 
 def test_png_and_jpeg_strip_exif_and_text_chunks(tmp_path: Path) -> None:
-    """Drop fake EXIF, PNG text chunks, and TIFF text tags on re-encode."""
+    """Drops fake EXIF, PNG text chunks, and TIFF text tags on re-encode."""
     Image = pytest.importorskip("PIL.Image")
     PngInfo = pytest.importorskip("PIL.PngImagePlugin").PngInfo
 
     marker = "IMG_MARKER_4421"
 
-    # Synthetic PNG with text chunk.
+    # Creates a synthetic PNG with a text chunk.
     png_src = tmp_path / "raw_img.png"
     png_dst = tmp_path / "clean_img.png"
     png_meta = PngInfo()
@@ -31,7 +31,7 @@ def test_png_and_jpeg_strip_exif_and_text_chunks(tmp_path: Path) -> None:
     assert check_image_file(png_dst) == {}
     assert marker.encode("utf-8") not in png_dst.read_bytes()
 
-    # Synthetic JPEG with EXIF.
+    # Creates a synthetic JPEG with EXIF.
     jpg_src = tmp_path / "raw_img.jpg"
     jpg_dst = tmp_path / "clean_img.jpg"
     img = Image.new("RGB", (16, 16), color=(40, 50, 60))
@@ -47,7 +47,7 @@ def test_png_and_jpeg_strip_exif_and_text_chunks(tmp_path: Path) -> None:
     assert check_image_file(jpg_dst) == {}
     assert marker.encode("utf-8") not in jpg_dst.read_bytes()
 
-    # Synthetic TIFF with ImageDescription tag.
+    # Creates a synthetic TIFF with an ImageDescription tag.
     tif_src = tmp_path / "raw_img.tiff"
     tif_dst = tmp_path / "clean_img.tiff"
     Image.new("L", (16, 16), color=128).save(tif_src, format="TIFF", tiffinfo={270: f"TIFF {marker}"})
@@ -58,7 +58,7 @@ def test_png_and_jpeg_strip_exif_and_text_chunks(tmp_path: Path) -> None:
 
 
 def test_tiff_iptc_gps_and_xp_tags_are_found_and_removed(tmp_path: Path) -> None:
-    """Review 2: IPTC, Photoshop, and XP tags in a TIFF are hits and do not stay."""
+    """Checks that IPTC, Photoshop, and XP tags in a TIFF are hits and do not stay."""
     Image = pytest.importorskip("PIL.Image")
     TiffImagePlugin = pytest.importorskip("PIL.TiffImagePlugin")
     marker = "XPMARKER2207"
@@ -82,7 +82,7 @@ def test_tiff_iptc_gps_and_xp_tags_are_found_and_removed(tmp_path: Path) -> None
 
 
 def test_jpeg_photoshop_iptc_block_is_found(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Review 2: a JPEG Photoshop (IPTC) block is a hit."""
+    """Checks that a JPEG Photoshop (IPTC) block is a hit."""
     Image = pytest.importorskip("PIL.Image")
     from cmr.deid import image as image_mod
 
@@ -99,7 +99,7 @@ def test_jpeg_photoshop_iptc_block_is_found(tmp_path: Path, monkeypatch: pytest.
 
 
 def test_multi_page_tiff_fails_closed(tmp_path: Path) -> None:
-    """Review 2: pages after the first are not dropped without notice."""
+    """Checks that pages after the first are not dropped without notice."""
     Image = pytest.importorskip("PIL.Image")
     from cmr.deid.image import MultiFrameImageError
 
@@ -118,7 +118,7 @@ def test_image_warnings_are_not_printed(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """Review 2: a Pillow warning with metadata text does not reach stderr."""
+    """Checks that a Pillow warning with metadata text does not reach stderr."""
     import warnings
 
     Image = pytest.importorskip("PIL.Image")

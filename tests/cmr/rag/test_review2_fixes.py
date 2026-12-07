@@ -1,4 +1,4 @@
-"""Regression tests for the second important review (choke point, masking, evaluator). No network."""
+"""Tests regressions of the second important review (choke point, masking, evaluator). No network."""
 from __future__ import annotations
 
 import dataclasses
@@ -250,7 +250,7 @@ def test_run_arm_registers_local_salt_file_from_make_cases(tmp_path: Path, monke
     make_cases(out_dir=out, cases_dir=tmp_path / "raw", use_dotenv=False)
     salt = (out / "rag_salt.key").read_text(encoding="utf-8").strip()
 
-    # Simulate a new process: nothing is registered.
+    # Simulates a new process. Nothing is registered.
     rag_clients._REGISTERED_SALTS.clear()
     rag_clients._REDACT_FILTER._secrets.clear()
     cfg = {
@@ -435,7 +435,7 @@ def test_parse_skips_stray_braces_before_report_object() -> None:
 
 
 def test_token_cap_is_shared_except_for_thinking_ablation_arms() -> None:
-    """Main arms share one 4096 cap and no thinking; only the ablation arms with thinking on get a larger cap."""
+    """Checks that main arms share one 4096 cap and no thinking. Only ablation arms with thinking on get a larger cap."""
     cfg = yaml.safe_load((PROJECT_ROOT / "configs" / "rag_arms.yaml").read_text(encoding="utf-8"))
     assert cfg["defaults"]["max_tokens"] == 4096
     assert cfg["defaults"]["omlx_enable_thinking"] is False

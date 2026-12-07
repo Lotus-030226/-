@@ -109,7 +109,7 @@ def test_preprocess_refuses_dangerous_out_dir_and_preserves_existing_on_bad_inpu
     acdc = tmp_path / "ACDC"
     (acdc / "training").mkdir(parents=True)
 
-    # Refuse project root, acdc_dir itself, and parent of acdc_dir.
+    # Refuses project root, acdc_dir itself, and parent of acdc_dir.
     for dangerous in (PROJECT_ROOT, acdc, tmp_path):
         with pytest.raises(ValueError):
             preprocess_acdc(acdc, dangerous, overwrite=True)

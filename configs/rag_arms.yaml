@@ -37,7 +37,7 @@ arms:
     description: Gemma 4 26B A4B official IT via Gemini API without RAG.
     provider: gemini
     place: gemini_api
-    model: gemma-4-26b-a4b-it   # confirmed in the user's list-models output (2026-12-02)
+    model: gemma-4-26b-a4b-it   # id confirmed by list-models
     revision: null
     rag: false
     temperature: 0.0
@@ -48,7 +48,7 @@ arms:
     description: Gemma 4 26B A4B official IT via Gemini API with RAG.
     provider: gemini
     place: gemini_api
-    model: gemma-4-26b-a4b-it   # confirmed in the user's list-models output (2026-12-02)
+    model: gemma-4-26b-a4b-it   # id confirmed by list-models
     revision: null
     rag: true
     temperature: 0.0
@@ -182,24 +182,24 @@ arms:
     description: Gemini 4 Carbon (large reference) via Gemini API without RAG (model id confirmed from the list-models call).
     provider: gemini
     place: gemini_api
-    model: gemini-4-carbon   # large reference; id confirmed in the user's list-models output (2026-12-02)
+    model: gemini-4-carbon   # large reference; id confirmed by list-models
     revision: null
     rag: false
     temperature: 0.0
     max_tokens: 4096   # reasoning model: thought tokens count against this limit
-    input_cost_per_1m_usd: 4.0   # price given by the user on 2026-12-02 (USD per 1M tokens)
+    input_cost_per_1m_usd: 4.0   # price in USD per 1M tokens (2026-12-02)
     output_cost_per_1m_usd: 20.0
 
   F:
     description: Gemini 4 Carbon (large reference) via Gemini API with RAG (model id confirmed from the list-models call).
     provider: gemini
     place: gemini_api
-    model: gemini-4-carbon   # large reference; id confirmed in the user's list-models output (2026-12-02)
+    model: gemini-4-carbon   # large reference; id confirmed by list-models
     revision: null
     rag: true
     temperature: 0.0
     max_tokens: 4096   # reasoning model: thought tokens count against this limit
-    input_cost_per_1m_usd: 4.0   # price given by the user on 2026-12-02 (USD per 1M tokens)
+    input_cost_per_1m_usd: 4.0   # price in USD per 1M tokens (2026-12-02)
     output_cost_per_1m_usd: 20.0
 
 paired_comparisons:

@@ -46,7 +46,7 @@ def test_case_list_shows_record_date_status_only_and_survives_a_restart(make_app
     # Newest first.
     dates = [r["created_at"] for r in rows]
     assert dates == sorted(dates, reverse=True)
-    # Search by record number.
+    # Searches by record number.
     found = client.get("/api/v1/cases?q=0002").get_json()["cases"]
     assert [r["case_id"] for r in found] == [second]
     assert client.get("/api/v1/cases?q=nothing").get_json()["cases"] == []
@@ -73,7 +73,7 @@ def test_delete_one_and_all(make_app, tmp_path, fake_diag):
     r = _post(client, [(io.BytesIO(b"fake"), "scan.nii.gz")], id="REC-RUN")
     run_id = r.get_json()["case_id"]
     assert client.delete(f"/api/v1/cases/{run_id}").status_code == 409
-    # Delete all needs the confirm word and keeps the running case.
+    # The delete-all action needs the confirm word and keeps the running case.
     assert client.delete("/api/v1/cases", json={}).status_code == 400
     out = client.delete("/api/v1/cases", json={"confirm": "all"}).get_json()
     assert out == {"deleted": 1, "skipped": 1} and not (tmp_path / "cases" / b).exists()

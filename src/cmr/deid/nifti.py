@@ -1,4 +1,4 @@
-"""NIfTI header scrubbing and verification."""
+"""Scrubs and verifies NIfTI headers."""
 from __future__ import annotations
 
 from contextlib import contextmanager
@@ -18,7 +18,7 @@ NIFTI_TEXT_FIELDS = ("descrip", "aux_file", "db_name", "intent_name", "data_type
 
 @contextmanager
 def _quiet_nibabel() -> Iterator[None]:
-    """Keep nibabel warnings and log lines off the screen. They can show header text."""
+    """Keeps nibabel warnings and log lines off the screen. They can show header text."""
     # Child loggers such as "nibabel.global" have their own handlers, so a flag on
     # the parent logger is not sufficient. Disable all logging for this block.
     previous = logging.root.manager.disable
@@ -32,11 +32,11 @@ def _quiet_nibabel() -> Iterator[None]:
 
 
 def _field_text(header: nib.Nifti1Header | nib.Nifti2Header, field: str) -> str:
-    """Decode a NIfTI header byte field and strip null bytes."""
+    """Decodes a NIfTI header byte field and strip null bytes."""
     if field not in header:
         return ""
     raw = header[field].tobytes()
-    # Inspect the full field: text after a first NUL byte ("\x00Jane") also counts.
+    # Inspects the full field: text after a first NUL byte ("\x00Jane") also counts.
     return raw.replace(b"\x00", b"").decode("latin-1", errors="ignore").strip()
 
 
@@ -46,13 +46,13 @@ def deid_nifti_file(
     *,
     dry_run: bool = False,
 ) -> dict[str, int]:
-    """Copy NIfTI pixel data into a fresh header without text fields or extensions."""
+    """Copies NIfTI pixel data into a fresh header without text fields or extensions."""
     with _quiet_nibabel():
         return _deid_nifti_file(src_path, dst_path, dry_run=dry_run)
 
 
 def check_nifti_file(path: Path) -> dict[str, int]:
-    """Check a NIfTI file for header text or extensions. A truncated file raises."""
+    """Checks a NIfTI file for header text or extensions. A truncated file raises."""
     with _quiet_nibabel():
         return _check_nifti_file(path)
 
@@ -63,7 +63,7 @@ def _deid_nifti_file(
     *,
     dry_run: bool = False,
 ) -> dict[str, int]:
-    """Copy NIfTI pixel data into a fresh header without text fields or extensions."""
+    """Copies NIfTI pixel data into a fresh header without text fields or extensions."""
     img = nib.load(str(src_path))
     header = img.header
     counts: dict[str, int] = {}
@@ -123,7 +123,7 @@ def _deid_nifti_file(
 
 def _check_nifti_file(path: Path) -> dict[str, int]:
     img = nib.load(str(path))
-    # Read all voxels: a truncated file raises here and the caller reports it.
+    # Reads all voxels: a truncated file raises here and the caller reports it.
     np.asanyarray(img.dataobj)
     header = img.header
     counts: dict[str, int] = {}

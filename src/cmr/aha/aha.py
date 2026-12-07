@@ -45,7 +45,7 @@ def build_ed_reference(
     affine: np.ndarray,
     config: AHAConfig | None = None,
 ) -> tuple[list[SliceReference], list[QCEvent]]:
-    """Build ED anatomical references with slice QC, RVIP smoothing, and level splits."""
+    """Builds ED anatomical references with slice QC, RVIP smoothing, and level splits."""
     cfg = config or AHAConfig()
     qc: list[QCEvent] = []
     area_per_pixel = inplane_area_mm2(affine)
@@ -186,7 +186,7 @@ def label_phase(
     references: list[SliceReference],
     phase: str,
 ) -> tuple[np.ndarray, list[QCEvent]]:
-    """Assign AHA segment IDs 1..16 to myocardial voxels on ED-referenced slices."""
+    """Assigns AHA segment IDs 1..16 to myocardial voxels on ED-referenced slices."""
     labels = np.zeros(mask.shape, dtype=np.int16)
     qc: list[QCEvent] = []
 

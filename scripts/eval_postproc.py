@@ -1,4 +1,4 @@
-"""Evaluate inference post-processing on the ACDC validation split (no training)."""
+"""Evaluates inference post-processing on the ACDC validation split (no training)."""
 from __future__ import annotations
 
 import argparse
@@ -52,7 +52,7 @@ CONFIGS = {
 
 
 def volume_dice(gt: np.ndarray, pred: np.ndarray) -> list[float]:
-    """Return Dice for RV, MYO, LV. NaN when both masks are empty."""
+    """Returns Dice for RV, MYO, LV. NaN when both masks are empty."""
     out = []
     for c in FOREGROUND:
         g, p = gt == c, pred == c

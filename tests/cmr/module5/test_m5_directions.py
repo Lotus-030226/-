@@ -1,4 +1,4 @@
-"""Direction words next to 正常範圍 / 低於…, real model texts, and correct vs flipped texts for every variant."""
+"""Tests direction words next to 正常範圍 / 低於…, real model texts, and correct vs flipped texts for every variant."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -24,7 +24,7 @@ def real_texts() -> dict[str, str]:
 REAL = real_texts()
 
 
-# Stored texts of variants that left the real-run list (LVEF blocked is a defensive case since 2026-12-04).
+# Stored texts of variants that are not in the real-run list. LVEF blocked is a defensive case.
 _RETIRED = {"blocked_lvef_only": dict(blocked={"lvef": V.QC_REASON})}
 
 
@@ -33,7 +33,7 @@ def clean_of(name):
     return prepare_input(data)[0]
 
 
-# --- the false positive: "低於正常範圍" is a low claim, not a normal claim -----------------------------------
+# --- false positive: "低於正常範圍" is a low claim, not a normal claim ---------------------------------------
 
 def test_the_low_lvef_28_text_of_the_real_model_passes():
     clean = clean_of("low_lvef_28")

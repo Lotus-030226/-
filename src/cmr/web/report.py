@@ -2,8 +2,12 @@
 
 """Structured CMR report (SCMR 2022 layout) of the web app. Research use only.
 
-The report has five sections: 一 exam information, 二 exam method, 三 findings (3.1 LV, 3.2 RV, 3.3 AHA 17 segments,
-3.4 pipeline figures), 四 conclusion (4.1 module 5 text, 4.2 system summary), 五 disclaimer and sign-off.
+The report has five sections:
+- 一 exam information
+- 二 exam method
+- 三 findings (3.1 LV, 3.2 RV, 3.3 AHA 17 segments, 3.4 pipeline figures)
+- 四 conclusion (4.1 module 5 text, 4.2 system summary)
+- 五 disclaimer and sign-off
 Reference ranges: Kawel-Boehm 2020 (KB2020) by sex. Segment model: AHA 17 segments (Cerqueira 2002).
 
 Inputs (dicts): classification, metrics, patient. compose.py builds them from the pipeline outputs.
@@ -181,7 +185,7 @@ def _cite_text(c):
 
 
 def _m5_text_html(m5o):
-    """Return the HTML of the module 5 text: headed parts and lists when the blocks exist, else the raw text."""
+    """Returns the HTML of the module 5 text: headed parts and lists when the blocks exist, else the raw text."""
     e = lambda x: _html.escape(str(x if x is not None else ""))
     blocks = m5o.get("text_blocks")
     if not blocks:
@@ -1559,7 +1563,7 @@ def build_pdf(md_text, html_text, pdf_path, html_path=None):
 
 def generate_report(classification, metrics, patient, out_dir="output", make_pdf=True, module5_output=None,
                     figures=None, write_files=True):
-    """Build the report. Return a dict with report_files, pdf_message and the report.json payload.
+    """Builds the report. Returns a dict with report_files, pdf_message and the report.json payload.
 
     module5_output: None (section 4 has the system summary only), or the dict of cmr.module5.generate.
     figures: {name: data URI} of the pipeline figures (see FIGURE_ORDER).

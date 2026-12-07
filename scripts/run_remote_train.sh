@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Sync code, run uv sync on ml-pc, and launch cmr train (or cmr tune with --tune) in a tmux session.
+# Syncs code, run uv sync on ml-pc, and launches cmr train (or cmr tune with --tune) in a tmux session.
 # With --wait, keeps the Mac awake (caffeinate -i), polls for TRAIN_EXIT every 60 s,
 # retries failed ssh polls 3 times (5, 15, 45 s), detects unexpected tmux exit (exits 3
 # with remote log tail, no pull), enforces --max-wait-hours (default 48), and runs
@@ -15,10 +15,10 @@ REMOTE_HOST="${CMR_REMOTE_HOST:-ml-pc}"
 REMOTE_DIR="\$HOME/projects/$(printf '%q' "$PROJECT_NAME")"
 CAFF_PID=""
 
-# Use a login shell with strict flags on the PC so ~/.local/bin (uv) is on PATH.
+# Uses a login shell with strict flags on the PC so ~/.local/bin (uv) is on PATH.
 remote() { ssh "$REMOTE_HOST" "bash -lc $(printf '%q' "set -euo pipefail; $1")"; }
 
-# Read git HEAD and dirty status on Mac and print CMR_GIT_* env assignments.
+# Reads git HEAD and dirty status on Mac and prints CMR_GIT_* env assignments.
 collect_local_git_env() {
     local repo_dir="${1:-$ROOT}"
     local commit=""
@@ -38,7 +38,7 @@ collect_local_git_env() {
     fi
 }
 
-# Retry a remote ssh poll command 3 times (sleep 5, 15, 45 s) before giving up.
+# Retries a remote ssh poll command 3 times (sleep 5, 15, 45 s) before giving up.
 poll_remote_with_retry() {
     local cmd="$1"
     local -a delays=(5 15 45)
@@ -232,7 +232,7 @@ main() {
         exit 0
     fi
 
-    # Check whether an active session already exists before syncing or updating the venv.
+    # Checks whether an active session already exists before syncing or updating the venv.
     if remote "tmux has-session -t $(printf '%q' "$SESSION_NAME") 2>/dev/null"; then
         if [[ "$REPLACE" == true ]]; then
             echo "Stopping existing tmux session: ${SESSION_NAME}"
@@ -264,7 +264,7 @@ main() {
         exit 0
     fi
 
-    # Keep the Mac awake while waiting for the remote run to finish.
+    # Keeps the Mac awake while waiting for the remote run to finish.
     if command -v caffeinate >/dev/null 2>&1; then
         caffeinate -i -w "$$" >/dev/null 2>&1 &
         CAFF_PID=$!
@@ -296,7 +296,7 @@ main() {
             exit "$rc"
         fi
         if [[ "$TMUX_STATE" != "alive" ]]; then
-            # Re-check once in case TRAIN_EXIT was flushed right as tmux exited.
+            # Re-checks once in case TRAIN_EXIT was flushed right as tmux exited.
             rc=0
             LINE="$(poll_remote_with_retry "grep -E '^TRAIN_EXIT=' ${REMOTE_DIR}/${LOG_PATH} 2>/dev/null | tail -n 1 || true")" || rc=$?
             if (( rc != 0 )); then

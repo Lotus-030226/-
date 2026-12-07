@@ -1,9 +1,11 @@
-"""English retrieval queries for module 5, built from the structured fields of a clean module5_input.
+"""Builds English retrieval queries for module 5 from the structured fields of a clean module5_input.
 
-The queries are the fixed templates of configs/rag_queries.yaml. The input only chooses which templates run:
-the research candidate (top two), the abnormal findings with a high or low mark, and a pair template when the
-two research scores are close. No number, id, date, age or sex enters a query. A metric in blocked_keys never
-selects a template.
+The queries are the fixed templates of configs/rag_queries.yaml.
+The input only chooses which templates run:
+- the research candidate (top two)
+- the abnormal findings with a high or low mark
+- a pair template, when the two research scores are close
+No number, id, date, age or sex enters a query. A metric in blocked_keys never selects a template.
 """
 from __future__ import annotations
 
@@ -31,7 +33,7 @@ _FINDING_ORDER = tuple(_METRIC_RULES)
 
 
 def finding_keys(clean: Mapping[str, Any]) -> list[str]:
-    """Return the finding template keys that the input selects. Blocked metrics select nothing."""
+    """Returns the finding template keys that the input selects. Blocked metrics select nothing."""
     blocked = {str(k) for k in clean.get("blocked_keys") or []}
     chosen: set[str] = set()
     for item in [*(clean.get("metrics") or []), *(clean.get("findings") or [])]:
@@ -68,7 +70,7 @@ def _candidates(clean: Mapping[str, Any]) -> tuple[list[str], float | None]:
 
 
 def build_queries(clean: Mapping[str, Any], cfg: RetrievalConfig | None = None) -> list[tuple[str, str, str]]:
-    """Return (text, tag, mode) for the English queries. mode is always 'hybrid' (dense and BM25).
+    """Returns (text, tag, mode) for the English queries. mode is always 'hybrid' (dense and BM25).
 
     Tags follow cmr.rag.retrieve: 'cand1:<CODE>', 'cand2:<CODE>', 'finding:<key>', 'pair:<A>|<B>'.
     """

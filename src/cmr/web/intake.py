@@ -51,7 +51,7 @@ class IntakeError(ValueError):
 
 
 def calc_age(birth: dt.date, ref: dt.date) -> int:
-    """Return the age in full years on the reference date."""
+    """Returns the age in full years on the reference date."""
     return ref.year - birth.year - ((ref.month, ref.day) < (birth.month, birth.day))
 
 
@@ -68,7 +68,7 @@ def _number(raw: str, low: float, high: float) -> float | None:
 
 
 def _identity_forms(mrn: str, name: str, birth: str) -> list[str]:
-    """Return identity strings that must not appear in free text (birth date in common forms)."""
+    """Returns identity strings that must not appear in free text (birth date in common forms)."""
     out = [x for x in (mrn, name) if len(x) >= 2]
     if DATE_RE.fullmatch(birth):
         y, m, d = birth.split("-")
@@ -77,7 +77,7 @@ def _identity_forms(mrn: str, name: str, birth: str) -> list[str]:
 
 
 def validate_intake(form: Mapping[str, Any], *, today: dt.date | None = None) -> dict[str, Any]:
-    """Return the clean patient dict, or raise IntakeError with one message key per bad field."""
+    """Returns the clean patient dict, or raises IntakeError with one message key per bad field."""
     today = today or dt.date.today()
     err: dict[str, str] = {}
     mrn, name, sex = _text(form, "id"), _text(form, "name"), _text(form, "sex")

@@ -1,4 +1,4 @@
-"""Draft the candidate -> recommendation table from retrieved guideline passages with a local LLM.
+"""Drafts the candidate -> recommendation table from retrieved guideline passages with a local LLM.
 
 Input is guideline text only (no patient data). The program checks that every quote exists in its passage.
 Usage: uv run --extra rag python scripts/draft_reco_table.py --out docs/results/rag/table/draft.json [--model NAME]

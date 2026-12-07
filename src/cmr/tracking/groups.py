@@ -1,4 +1,4 @@
-"""Multi-seed experiment groups and mean/SD metric aggregation."""
+"""Groups multi-seed experiments and aggregates metrics as mean and SD."""
 from __future__ import annotations
 
 import math
@@ -13,9 +13,9 @@ from .logger import SafeTracker
 def aggregate_seed_metrics(
     metric_dicts: Sequence[dict[str, float | int | None]],
 ) -> dict[str, dict[str, Any]]:
-    """Aggregate scalar metric dicts across repeated seeds into mean, SD, median, min, max.
+    """Aggregates scalar metric dicts across repeated seeds into mean, SD, median, min, max.
 
-    Missing, None, or non-finite values are ignored and never zero-filled.
+    The function ignores missing, None, or non-finite values. It never zero-fills them.
     """
     keys: list[str] = []
     seen: set[str] = set()
@@ -77,10 +77,10 @@ def run_seed_group(
     extra_tags: dict[str, str] | None = None,
     enabled: bool = True,
 ) -> dict[str, Any]:
-    """Run a callback across multiple seeds under one shared group tag and parent run.
+    """Runs a callback across multiple seeds under one shared group tag and parent run.
 
-    run_fn(seed, group_name, parent_run_id) must return a dict containing a 'metrics'
-    mapping of {metric_name: scalar_value} (or itself be a flat metric dict).
+    run_fn(seed, group_name, parent_run_id) must return a dict. The dict holds a 'metrics'
+    mapping of {metric_name: scalar_value}, or is itself a flat metric dict.
     """
     seed_list = [int(s) for s in seeds]
     if not seed_list:

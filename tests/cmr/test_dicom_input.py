@@ -85,7 +85,7 @@ def _write_dcm(pm, path: Path, *, pixels: np.ndarray | None, series_uid: str, st
 
 
 def _frame(mirrored: bool = False) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Return (row cosines, column cosines, normal). The normal points toward the base (n . apex < 0).
+    """Returns (row cosines, column cosines, normal). The normal points toward the base (n . apex < 0).
 
     A mirrored frame swaps rows and columns, so the normal points toward the apex.
     """

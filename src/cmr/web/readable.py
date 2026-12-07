@@ -1,4 +1,4 @@
-"""Restructure the module 5 text for reading. No word is added or removed; only line breaks and list marks change.
+"""Restructures the module 5 text for reading. No word is added or removed; only line breaks and list marks change.
 
 The text of module 5 has three headed parts. A long sentence that lists many findings joined by "；" becomes a list.
 A safety check compares all numbers and all characters before and after; on any difference the raw text is kept.
@@ -16,7 +16,7 @@ _SKIP = re.compile(r"[\s，、；：:。.\-•・]+")
 
 
 def _sentences(body: str) -> list[str]:
-    """Split a body at the Chinese full stop. The stop stays with its sentence. A stop inside 「」 or （） does not split."""
+    """Splits a body at the Chinese full stop. The stop stays with its sentence. A stop inside 「」 or （） does not split."""
     out: list[str] = []
     buf: list[str] = []
     depth = 0
@@ -39,7 +39,7 @@ _MEASURE_RE = re.compile(r"為\s*-?\d")  # a clause like "左心室射出分率 
 
 
 def _split_clauses(sentence: str, mark: str = "；") -> list[str]:
-    """Split at a mark ("；" or "，") outside brackets."""
+    """Splits at a mark ("；" or "，") outside brackets."""
     parts: list[str] = []
     buf: list[str] = []
     depth = 0
@@ -113,7 +113,7 @@ def _flat(blocks: list[dict[str, Any]]) -> str:
 
 
 def restructure(text: str | None) -> list[dict[str, Any]] | None:
-    """Return blocks ({"type": "h"|"p"|"ul"}) or None when the text is empty or the safety check fails."""
+    """Returns blocks ({"type": "h"|"p"|"ul"}) or None when the text is empty or the safety check fails."""
     raw = (text or "").strip()
     if not raw:
         return None
@@ -144,7 +144,7 @@ def restructure(text: str | None) -> list[dict[str, Any]] | None:
 
 
 def to_markdown(blocks: list[dict[str, Any]]) -> list[str]:
-    """Return markdown lines (no quote mark) for the blocks."""
+    """Returns markdown lines (no quote mark) for the blocks."""
     out: list[str] = []
     for b in blocks:
         if b["type"] == "h":

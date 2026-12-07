@@ -4,8 +4,9 @@ Folder of one case: <cases_dir>/<case_id>/
   job.json   status, step list, LLM mode and model (no key, no file name, no identity)
   input/     the saved upload (deleted after the run)
   out/       the run_diagnose output folder (kept; no identity)
-  report/    the final report: report.html, report.md, report.json, report.pdf, plus record.json (the record
-             number only, for the case list). These are the only files with identity.
+  report/    the final report: report.html, report.md, report.json, report.pdf
+             Also record.json (the record number only, for the case list).
+             These are the only files with identity.
 
 The intake fields (identity included) stay in process memory until the report is written.
 Uploads that wait for the ED/ES choice stay in <cases_dir>/../uploads/<upload_id>/ (no identity) for UPLOAD_TTL_S.
@@ -58,11 +59,11 @@ class QueueFullError(RuntimeError):
 
 
 class CaseBusyError(RuntimeError):
-    """The case is queued or running. It cannot be deleted now."""
+    """The case is queued or running. It cannot be deleted."""
 
 
 def new_case_id() -> str:
-    """Return a random case id (128 bits, URL safe, 22 characters)."""
+    """Returns a random case id (128 bits, URL safe, 22 characters)."""
     return secrets.token_urlsafe(16)
 
 
@@ -82,7 +83,7 @@ def _write_json_atomic(path: Path, payload: dict[str, Any]) -> None:
 
 
 class JobRunner:
-    """Run run_diagnose for queued cases in one background thread.
+    """Runs run_diagnose for queued cases in one background thread.
 
     diagnose_fn has the signature of cmr.diagnose.run_diagnose. resources() returns the keyword
     arguments that stay the same for each run (checkpoint, classifier, cached predictor and index).
@@ -157,7 +158,7 @@ class JobRunner:
         return json.loads(path.read_text(encoding="utf-8"))
 
     def result_file(self, case_id: str, name: str) -> Path | None:
-        """Return the path of an allowed result file, or None. Only names in RESULT_FILES are served."""
+        """Returns the path of an allowed result file, or None. Only names in RESULT_FILES are served."""
         if name not in RESULT_FILES:
             return None
         try:
@@ -169,7 +170,7 @@ class JobRunner:
     # ---- submit and run ------------------------------------------------
 
     def new_case(self) -> tuple[str, Path]:
-        """Create a case folder and return (case_id, input folder)."""
+        """Creates a case folder and returns (case_id, input folder)."""
         case_id = new_case_id()
         cdir = self.case_dir(case_id)
         (cdir / "input").mkdir(parents=True)
@@ -181,7 +182,7 @@ class JobRunner:
     # ---- uploads waiting for the ED/ES choice ---------------------------
 
     def new_upload(self) -> tuple[str, Path]:
-        """Create a staging folder for an upload and return (upload_id, folder)."""
+        """Creates a staging folder for an upload and returns (upload_id, folder)."""
         self.cleanup_uploads()
         upload_id = new_case_id()
         path = self.upload_dir(upload_id)
@@ -197,7 +198,7 @@ class JobRunner:
         return path
 
     def cleanup_uploads(self, max_age_s: float = UPLOAD_TTL_S) -> None:
-        """Delete staged uploads older than max_age_s (all of them at start-up)."""
+        """Deletes staged uploads older than max_age_s (all of them at start-up)."""
         if not self.uploads_dir.is_dir():
             return
         limit = time.time() - max_age_s
@@ -219,7 +220,7 @@ class JobRunner:
         return str(rec.get("id")) if isinstance(rec, dict) and rec.get("id") else None
 
     def list_cases(self, query: str = "") -> list[dict[str, Any]]:
-        """Return the stored cases, newest first: case_id, record number, exam date and time, status.
+        """Returns the stored cases, newest first: case_id, record number, exam date and time, status.
 
         query keeps the cases whose record number contains it (case-insensitive). No other identity is read.
         """
@@ -241,7 +242,7 @@ class JobRunner:
         return out
 
     def delete_case(self, case_id: str) -> None:
-        """Delete one case folder. Raise CaseBusyError when it is queued or running, KeyError when it is missing."""
+        """Deletes one case folder. Raises CaseBusyError when it is queued or running, KeyError when it is missing."""
         job = self.get(case_id)
         if job is None:
             raise KeyError(case_id)
@@ -253,7 +254,7 @@ class JobRunner:
             shutil.rmtree(self.case_dir(case_id), ignore_errors=True)
 
     def delete_all(self) -> dict[str, int]:
-        """Delete every case that is not queued or running. Return the counts."""
+        """Deletes every case that is not queued or running. Returns the counts."""
         deleted = skipped = 0
         for row in self.list_cases():
             try:
@@ -265,10 +266,10 @@ class JobRunner:
 
     def submit(self, case_id: str, input_path: Path, *, input_kind: str, intake: dict[str, Any],
                frames: dict[str, Any] | None = None) -> dict[str, Any]:
-        """Queue one case. The intake dict (identity included) stays in memory only.
+        """Queues one case. The intake dict (identity included) stays in memory only.
 
         frames is the user's DICOM choice: series_uid (hash label), ed_frame and es_frame (1-based), auto (the
-        automatic choice shown to the user, or None). Only the record number goes to report/record.json now.
+        automatic choice shown to the user, or None). Only the record number goes to report/record.json.
         """
         llm = self._llm_setup()
         frames = dict(frames or {})
@@ -321,7 +322,7 @@ class JobRunner:
                 self._queue.task_done()
 
     def wait_idle(self, timeout: float = 30.0) -> bool:
-        """Wait until no job runs or waits (tests)."""
+        """Waits until no job runs or waits (tests)."""
         end = time.monotonic() + timeout
         while time.monotonic() < end:
             with self._lock:
@@ -380,7 +381,7 @@ class JobRunner:
 
 
 def progress(job: dict[str, Any]) -> float:
-    """Return the share of expected steps that ended (0 to 1)."""
+    """Returns the share of expected steps that ended (0 to 1)."""
     if job.get("status") == "done":
         return 1.0
     expected = job.get("expected_steps") or list(STEPS)

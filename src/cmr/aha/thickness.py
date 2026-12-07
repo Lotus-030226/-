@@ -19,7 +19,7 @@ from .models import SliceReference
 
 
 def _inplane_spacing_mm(affine: np.ndarray) -> tuple[float, float]:
-    """Return physical voxel spacing for the two in-plane axes."""
+    """Returns physical voxel spacing for the two in-plane axes."""
     axis_i = affine[:3, 0].astype(float)
     axis_j = affine[:3, 1].astype(float)
     spacing_i = float(np.linalg.norm(axis_i))
@@ -33,7 +33,7 @@ def _inplane_spacing_mm(affine: np.ndarray) -> tuple[float, float]:
 
 
 def _laplace_boundaries(mask2d: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Determine LV endocardial and epicardial myocardial boundaries."""
+    """Determines LV endocardial and epicardial myocardial boundaries."""
     lv = mask2d == 3
     myo = mask2d == 2
     if not lv.any():
@@ -56,7 +56,7 @@ def solve_laplace_potential_2d(
     mask2d: np.ndarray,
     affine: np.ndarray,
 ) -> tuple[np.ndarray, dict[str, Any]]:
-    """Solve div(grad(phi)) = 0 inside LV myocardium (endo=0, epi=1)."""
+    """Solves div(grad(phi)) = 0 inside LV myocardium (endo=0, epi=1)."""
     mask_arr = np.asarray(mask2d)
     if mask_arr.ndim != 2:
         raise ValueError(f"Expected 2D mask, got shape={mask_arr.shape}")
@@ -157,7 +157,7 @@ def _laplace_gradient_2d(
     spacing_i: float,
     spacing_j: float,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Compute physical gradient (per mm) of the Laplace potential inside myocardium."""
+    """Computes physical gradient (per mm) of the Laplace potential inside myocardium."""
     grad_i = np.zeros_like(potential, dtype=np.float64)
     grad_j = np.zeros_like(potential, dtype=np.float64)
     ni, nj = potential.shape
@@ -202,7 +202,7 @@ def _trace_laplace_streamline(
     step_mm: float,
     max_length_mm: float,
 ) -> dict[str, Any]:
-    """Trace one direction of a normalized Laplace gradient streamline using midpoint RK2."""
+    """Traces one direction of a normalized Laplace gradient streamline using midpoint RK2."""
     if direction_sign not in (-1, 1):
         raise ValueError("direction_sign must be -1 or +1.")
     if step_mm <= 0:
@@ -297,7 +297,7 @@ def laplace_2d_thickness(
     step_mm: float = 0.1,
     max_length_mm: float = 50.0,
 ) -> tuple[np.ndarray, list[dict[str, Any]]]:
-    """Compute 2D Laplace streamline LV myocardial thickness (mm) on ED-referenced slices."""
+    """Computes 2D Laplace streamline LV myocardial thickness (mm) on ED-referenced slices."""
     if mask.ndim != 3:
         raise ValueError(f"Expected 3D mask, got shape={mask.shape}")
     if step_mm <= 0.0:

@@ -235,7 +235,7 @@ def _load_mlflow_ref(
             for k, v in sorted(run.data.metrics.items()):
                 if k not in b["summary_row"]:
                     b["summary_row"][k] = v
-            # Re-fetch history from MLflow metric history if history.csv was absent.
+            # Re-fetches history from MLflow metric history if history.csv was absent.
             if b["history"] is None:
                 hist: dict[str, list[float]] = {}
                 key_map = {
@@ -254,7 +254,7 @@ def _load_mlflow_ref(
                             hist.setdefault("epoch", [float(p.step) for p in pts])
                 if hist:
                     b["history"] = hist
-            # Drop temp paths before temp directory is cleaned up.
+            # Drops temp paths before temp directory is cleaned up.
             b["agreement_png"] = None
             b["confusion_png"] = None
             bundles.append(b)
@@ -271,7 +271,7 @@ def export_cmr_report(
     local_root: Path | str | None = None,
     title: str = "CMR Experiment Report",
 ) -> dict[str, str]:
-    """Export CSV/Markdown summary tables and publication figures for runs/evals/studies."""
+    """Exports CSV/Markdown summary tables and publication figures for runs/evals/studies."""
     dest = Path(out_dir)
     dest.mkdir(parents=True, exist_ok=True)
     root = Path(local_root).resolve() if local_root is not None else tracking_root()
@@ -307,7 +307,7 @@ def export_cmr_report(
                 if cid in group_by_case:
                     joined_feature_rows.append({**crow, "group": group_by_case[cid]})
 
-    # Build group mean ± SD table when seed groups exist.
+    # Builds group mean ± SD table when seed groups exist.
     extra_tables: dict[str, list[dict[str, Any]]] = {}
     groups_map: dict[str, list[dict[str, Any]]] = {}
     for row in summary_rows:
@@ -366,7 +366,7 @@ def export_cmr_report(
         report_title=title,
     )
 
-    # Generate or copy clinical agreement and confusion matrix figures from evaluation bundles.
+    # Generates or copies clinical agreement and confusion matrix figures from evaluation bundles.
     dest_resolved = dest.resolve()
     used_suffixes: dict[str, int] = {}
     for b in bundles:

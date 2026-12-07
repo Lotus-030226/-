@@ -77,7 +77,7 @@ def _create_box_acdc_patient(
     height_cm: float,
     weight_kg: float,
 ) -> Path:
-    """Create a tiny 20x20x2 synthetic ACDC patient with disjoint LV/MYO/RV boxes."""
+    """Creates a tiny 20x20x2 synthetic ACDC patient with disjoint LV/MYO/RV boxes."""
     lv_ed_w, lv_es_w, rv_ed_w, rv_es_w, myo_w = dims
     pdir = parent / pid
     pdir.mkdir(parents=True, exist_ok=True)

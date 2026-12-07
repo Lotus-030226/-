@@ -1,1 +1,1 @@
-"""ACDC dataset readers and preprocessing."""
+"""Provides ACDC dataset readers and preprocessing."""

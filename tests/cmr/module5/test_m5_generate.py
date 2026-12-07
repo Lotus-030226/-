@@ -1,4 +1,4 @@
-"""generate(): fixtures, retry, refusal of non-local arms, skipped input, free-text de-identification. Fake client only."""
+"""Tests generate(): fixtures, retry, refusal of non-local arms, skipped input and free-text de-identification. Fake client only."""
 from __future__ import annotations
 
 import json
@@ -14,7 +14,7 @@ from cmr.rag.index import RetrievedPassage
 
 from conftest import GOOD_A, GOOD_B, GOOD_C  # noqa: E402
 
-# cmr.module5.generate is the function, so the module comes from sys.modules.
+# cmr.module5.generate is the function, so the code takes the module from sys.modules.
 gen_module = sys.modules["cmr.module5.generate"]
 
 KEYS = {"status", "note", "text", "citations", "model", "prompt", "checks"}
@@ -44,7 +44,7 @@ def test_fixtures_done(name, text, fixture_input, index_dir, arms_config, fake_c
         assert set(entry) == {"source", "section", "page"}
         assert entry["source"] in DOC_TITLES.values()
         assert entry["page"].isdigit()
-    # The prompt is returned as it was sent
+    # The result holds the prompt as sent.
     sent = client.prompts[0]
     assert result["prompt"] == f"[system]\n{sent.system_prompt}\n\n[user]\n{sent.user_prompt}"
 
@@ -54,7 +54,7 @@ def test_run_arm_settings_for_the_web_limit(fixture_input, index_dir, arms_confi
     arm_cfg, providers, defaults = calls[0]
     assert arm_cfg["timeout_s"] <= 80.0 and arm_cfg["max_retries"] == 0  # no retry inside the client
     assert arm_cfg["enable_thinking"] is False
-    assert defaults["omlx_enable_thinking"] is False  # Gemma without thinking: the client reads this default
+    assert defaults["omlx_enable_thinking"] is False  # Gemma runs without thinking. The client reads this default.
 
 
 def test_prompt_follows_spec_section_6_and_7(fixture_input, index_dir, arms_config, fake_client_cls, make_factory):
@@ -62,26 +62,26 @@ def test_prompt_follows_spec_section_6_and_7(fixture_input, index_dir, arms_conf
     client = fake_client_cls(GOOD_B)
     result, _ = run(data, index_dir, arms_config, client, make_factory)
     system, user = client.prompts[0].system_prompt, client.prompts[0].user_prompt
-    # System prompt: the nine rules and the nine limitations
+    # Checks the system prompt: the nine rules and the nine limitations.
     assert "你是心臟 MRI 研究用原型系統的報告助理" in system
     for i, limitation in enumerate(data["limitations"], 1):
         assert f"({i}) {limitation}" in system
     assert "輸出格式：純文字，三段" in system
-    # User prompt: sections of the template
+    # Checks the user prompt: sections of the template.
     for heading in ("【病患背景", "【系統量測：全部指標", "【其中的異常發現】", "【系統標記之異常發現名稱", "【系統自動摘要",
                     "【未評估的指標", "【區域分析", "【疾病分類研究候選", "【研究候選對應的說明重點】", "【檢索到的指引段落"):
         assert heading in user
     assert "左心室射出分率 LVEF 35.0 %（參考範圍 51–76，判定 ↓ 偏低" in user
     assert "左心室收縮功能下降" in user
     assert "胸痛評估" in user and "120/80 mmHg" in user
-    # Section 7 row of the research candidate (DCM)
+    # Checks the section 7 row of the research candidate (DCM).
     assert "纖維化（需要 LGE）、心室內血栓" in user
-    # Numbered passages with the full source title, heading and page
+    # Checks the numbered passages with the full source title, heading and page.
     for n in (1, 2, 3, 4):
         assert re.search(rf"^\[{n}\] 來源：.+；章節：.+；頁碼：\d+：$", user, re.MULTILINE), n
     assert "來源：2023 ESC Guidelines for the management of cardiomyopathies" in user
     assert "[5]" not in user
-    # No exam date anywhere outside the passages
+    # Checks that no exam date appears outside the passages.
     assert not re.search(r"\d{4}[-/]\d{1,2}[-/]\d{1,2}", user.split("RETRIEVED GUIDELINE PASSAGES:")[0])
 
 
@@ -164,7 +164,7 @@ def test_retry_can_succeed(fixture_input, index_dir, arms_config, fake_client_cl
     result, _ = run(fixture_input(A), index_dir, arms_config, client, make_factory)
     assert result["status"] == "done" and result["text"] == GOOD_A
     assert "重試 1 次" in result["note"]
-    assert "61.0%" in client.prompts[1].user_prompt  # the number to fix is named in the retry prompt
+    assert "61.0%" in client.prompts[1].user_prompt  # the retry prompt names the number to fix
     assert "61.0%" not in client.prompts[0].user_prompt
 
 
@@ -314,7 +314,7 @@ def test_retrieve_drops_a_passage_that_fails_the_scan():
             return [passage("a", "clean text"), passage("b", "see patient_001 here"), passage("c", "published 2019-05-06")]
 
     kept, dropped = gen_module._retrieve(Stub(), "q")
-    assert [p.passage_id for p in kept] == ["a", "c"]  # a date inside a guideline passage is kept, as in the experiment
+    assert [p.passage_id for p in kept] == ["a", "c"]  # a date inside a guideline passage stays
     assert dropped == 1
 
 

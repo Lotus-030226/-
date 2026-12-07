@@ -1,4 +1,4 @@
-"""Build the module 5 prompt (spec sections 6 and 7) and seal it through the de-identification choke point."""
+"""Builds the module 5 prompt (spec sections 6 and 7) and seals it through the de-identification choke point."""
 from __future__ import annotations
 
 import hashlib
@@ -11,7 +11,7 @@ from cmr.module5.labels import METRIC_NAMES
 from cmr.rag.index import RetrievedPassage
 from cmr.rag.prompt import DeidentifiedPrompt, build_report_messages
 
-# The nine limitations of the spec (section 3-1). They are the fallback when the input has none.
+# Lists the nine limitations of the spec (section 3-1). They are the fallback when the input has none.
 DEFAULT_LIMITATIONS = (
     "研究用原型系統，非醫療器材，不得用於臨床診斷或治療決策。",
     "ACDC 資料集未提供年齡與性別；年齡與性別由使用者輸入，系統無法驗證。",
@@ -41,7 +41,7 @@ SYSTEM_TEMPLATE = """你是心臟 MRI 研究用原型系統的報告助理。你
 
 輸出格式：純文字，三段，依序為「結論」「建議的後續檢查方向」「說明（未評估項目與限制）」。不要使用 HTML 或 Markdown 標題。"""
 
-# The first sentence of the 說明 paragraph. The program puts it in the prompt as a sentence to copy exactly.
+# First sentence of the 說明 paragraph. The prompt asks the model to copy it exactly.
 FIXED_SCOPE_SENTENCE = (
     "本系統只有短軸 cine 影像，未評估 LGE（疤痕與纖維化）、T1／T2、灌流、血流、瓣膜、冠狀動脈、心包膜與心律。"
 )
@@ -58,8 +58,8 @@ X 要照輸入「疾病分類研究候選」的名稱。其他所有句子一律
 不好：心肌質量增加，提示肥厚型心肌病變。
 好：左心室心肌質量指數高於參考範圍。"""
 
-# Two short examples of the format. <...> marks a place where the text copies a value or a name from the input.
-# They hold no real number, so no number of an example can match an input by chance.
+# Two short format examples. <...> marks a place where the text copies a value or a name from the input.
+# They hold no real number, so no example number can match an input by chance.
 EXAMPLES = f"""
 格式範例（<> 內的位置要換成本次輸入的內容；數字一律從輸入複製，不要抄範例）：
 
@@ -79,7 +79,7 @@ EXAMPLES = f"""
 說明（未評估項目與限制）
 {FIXED_SCOPE_SENTENCE}本結果為研究用原型系統，非診斷，請醫師複核。"""
 
-# Spec section 7. Key: top_candidate. Value: (measures to explain, items that must be written as 未評估).
+# Spec section 7. Key: top_candidate. Value: (measures to explain, items to write as 未評估).
 CANDIDATE_TABLE: dict[str, tuple[str, str]] = {
     "NOR": ("各項容積、EF、心肌質量是否在參考範圍", "無"),
     "MINF": (
@@ -100,7 +100,7 @@ RETRY_HEADING = "【上一版草稿未通過下列檢查；請修正後重寫完
 
 
 def build_system_prompt(limitations: Sequence[str]) -> str:
-    """Insert the limitations, one per line, into the system prompt of spec section 6."""
+    """Inserts the limitations, one per line, into the system prompt of spec section 6."""
     items = list(limitations) or list(DEFAULT_LIMITATIONS)
     base = SYSTEM_TEMPLATE.format(limitations="\n".join(f"   ({i}) {text}" for i, text in enumerate(items, 1)))
     return base + "\n\n" + HARD_RULES + "\n" + EXAMPLES
@@ -124,7 +124,7 @@ def _metric_line(item: Mapping[str, Any]) -> str:
 
 
 def blocked_sentence(blocked: Sequence[str]) -> str | None:
-    """Return the sentence for the 說明 paragraph about blocked metrics (None when nothing is blocked)."""
+    """Returns the sentence for the 說明 paragraph about blocked metrics (None when nothing is blocked)."""
     if not blocked:
         return None
     subjects = blocked_subjects({"blocked_keys": list(blocked)})
@@ -140,7 +140,7 @@ def blocked_sentence(blocked: Sequence[str]) -> str | None:
 
 
 def requirements_text(clean: Mapping[str, Any]) -> list[str]:
-    """The writing requirements of this case: citation marker, fixed scope sentence, blocked metrics."""
+    """Returns the writing requirements of this case: citation marker, fixed scope sentence, blocked metrics."""
     blocked = clean.get("blocked_keys") or []
     lines = [
         "【撰寫要求（本次病例，必須全部做到）】",
@@ -185,7 +185,7 @@ def requirements_text(clean: Mapping[str, Any]) -> list[str]:
 
 
 def build_case_text(clean: Mapping[str, Any], *, retry_feedback: str | None = None) -> str:
-    """Fill the user template of spec section 6 (everything before the guideline passages)."""
+    """Fills the user template of spec section 6 (everything before the guideline passages)."""
     patient = clean["patient"]
     metrics = clean["metrics"]
     findings = clean.get("findings") or [m for m in metrics if m.get("status") in ("high", "low")]
@@ -257,13 +257,13 @@ def build_case_text(clean: Mapping[str, Any], *, retry_feedback: str | None = No
 
 
 def anon_id_for(module5_input: Mapping[str, Any]) -> str:
-    """Return a case id built from a hash of the input. The input has no patient id."""
+    """Returns a case id built from a hash of the input. The input has no patient id."""
     payload = json.dumps(module5_input, sort_keys=True, ensure_ascii=True, default=str).encode("utf-8")
     return f"case_{hashlib.sha256(payload).hexdigest()[:12]}"
 
 
 def passage_header(passage: RetrievedPassage) -> str:
-    """Return the source, section and page of a passage as the spec asks (section 6)."""
+    """Returns the source, section and page of a passage as the spec asks (section 6)."""
     return f"來源：{full_title(passage.doc_id)}；章節：{passage.heading}；頁碼：{passage.page}：".replace(
         "\n", " "
     )
@@ -277,7 +277,7 @@ def build_prompt(
     salts: Sequence[str] = (),
     secrets: Sequence[str] = (),
 ) -> DeidentifiedPrompt:
-    """Build the sealed prompt. It can be built only through cmr.rag.prompt.build_report_messages."""
+    """Builds the sealed prompt. Only cmr.rag.prompt.build_report_messages can build it."""
     return build_report_messages(
         build_system_prompt(clean.get("limitations") or []),
         build_case_text(clean, retry_feedback=retry_feedback),

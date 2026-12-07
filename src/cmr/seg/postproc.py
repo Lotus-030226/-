@@ -10,7 +10,7 @@ STRUCTURE_26 = np.ones((3, 3, 3), dtype=bool)
 
 
 def largest_component_3d(labels: np.ndarray, classes: Sequence[int] = (1, 2, 3)) -> np.ndarray:
-    """Keep the largest 26-connected 3D component of each listed class. Holes stay unfilled."""
+    """Keeps the largest 26-connected 3D component of each listed class. Holes stay unfilled."""
     arr = np.asarray(labels)
     if arr.ndim != 3:
         raise ValueError(f"labels must be 3D, got shape {arr.shape}")
@@ -27,7 +27,7 @@ def largest_component_3d(labels: np.ndarray, classes: Sequence[int] = (1, 2, 3))
 
 
 def smooth_probs_through_plane(probs: np.ndarray, weight: float) -> np.ndarray:
-    """Blend each slice with its neighbours along the last axis, then renormalise over classes.
+    """Blends each slice with its neighbours along the last axis, then renormalises over classes.
 
     probs has shape (C, H, W, K). Interior slices use (1 - 2w, w, w). Edge slices use
     (1 - w) for the centre and w for the single neighbour.
@@ -54,7 +54,7 @@ def tta_average(
     image: np.ndarray,
     flips: Sequence[tuple[int, ...]],
 ) -> np.ndarray:
-    """Average class probabilities over flipped copies of an image.
+    """Averages class probabilities over flipped copies of an image.
 
     Flip axes index the image. They must address spatial axes. Probabilities returned by
     predict_fn carry the same spatial axes at the end, so each axis is mapped from the end.
@@ -74,7 +74,7 @@ def tta_average(
 
 
 def _shift_plane(arr: np.ndarray, dy: int, dx: int) -> np.ndarray:
-    """Shift the last two axes by (dy, dx) pixels. Border pixels are replicated, shape is kept."""
+    """Shifts the last two axes by (dy, dx) pixels. Border pixels are replicated, shape is kept."""
     h, w = arr.shape[-2:]
     pad = [(0, 0)] * (arr.ndim - 2) + [(max(dy, 0), max(-dy, 0)), (max(dx, 0), max(-dx, 0))]
     padded = np.pad(arr, pad, mode="edge")
@@ -87,7 +87,7 @@ def shift_tta_average(
     image: np.ndarray,
     shifts: Sequence[tuple[int, int]],
 ) -> np.ndarray:
-    """Average class probabilities over integer pixel shifts of the model grid.
+    """Averages class probabilities over integer pixel shifts of the model grid.
 
     The last two axes of image and of the predicted probabilities are (H, W). Each input is
     shifted by (dy, dx) with edge replication, predicted, and shifted back by (-dy, -dx).

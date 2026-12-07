@@ -42,14 +42,14 @@ REVIEW_REASON_ZH = {
 
 
 def _val(cm: dict[str, Any], key: str, ndigits: int = 1) -> float | None:
-    """Return the value of one metric, rounded for the report (the report shows 1 decimal), or None."""
+    """Returns the value of one metric, rounded for the report (the report shows 1 decimal), or None."""
     item = cm.get(key)
     val = item.get("value") if isinstance(item, dict) else None
     return round(float(val), ndigits) if isinstance(val, (int, float)) else None
 
 
 def qc_from_pipeline(case: dict[str, Any], pipeline_report: dict[str, Any]) -> dict[str, Any]:
-    """Map the pipeline QC to the report QC (status PASS, WARN or FAIL plus flags with plain text)."""
+    """Maps the pipeline QC to the report QC (status PASS, WARN or FAIL plus flags with plain text)."""
     if pipeline_report.get("status") == "not_reliable":
         flags = [{"code": "PIPELINE_NOT_RELIABLE", "level": "FAIL",
                   "message": REASON_ZH.get(str(r).split(":")[0], "分析品質檢查未通過")}
@@ -72,7 +72,7 @@ def qc_from_pipeline(case: dict[str, Any], pipeline_report: dict[str, Any]) -> d
 
 
 def regional_from_pipeline(case: dict[str, Any], pipeline_report: dict[str, Any]) -> dict[str, Any] | None:
-    """Map the AHA 17 rows of case.json to the report regional block (mm, U-Net mask)."""
+    """Maps the AHA 17 rows of case.json to the report regional block (mm, U-Net mask)."""
     rows = [s for s in case.get("aha17") or [] if isinstance(s, dict)]
     if not rows:
         return None
@@ -117,7 +117,7 @@ def regional_from_pipeline(case: dict[str, Any], pipeline_report: dict[str, Any]
 
 
 def classification_from_pipeline(case: dict[str, Any], pipeline_report: dict[str, Any]) -> dict[str, Any]:
-    """Map disease_candidates to the report classification. Candidates are research output, never a diagnosis."""
+    """Maps disease_candidates to the report classification. Candidates are research output, never a diagnosis."""
     dc = case.get("disease_candidates") or {}
     top = dc.get("top_candidate")
     if pipeline_report.get("status") == "not_reliable" or not top:
@@ -145,7 +145,7 @@ def classification_from_pipeline(case: dict[str, Any], pipeline_report: dict[str
 
 
 def metrics_from_pipeline(case: dict[str, Any], pipeline_report: dict[str, Any]) -> dict[str, Any]:
-    """Map clinical_metrics of case.json to the report metric keys. Derived values come from the pipeline too."""
+    """Maps clinical_metrics of case.json to the report metric keys. Derived values come from the pipeline too."""
     cm = case.get("clinical_metrics") or {}
     v = lambda k: _val(cm, k)  # noqa: E731
     return {
@@ -166,7 +166,7 @@ FRAME_SOURCE_ZH = {"user": "使用者選擇", "auto": "系統自動選擇", "dat
 
 
 def frame_source(frames: dict[str, Any] | None, demo: bool) -> str:
-    """Return how the ED and ES frames were chosen: user (DICOM picker), dataset (ACDC Info.cfg) or auto."""
+    """Returns how the ED and ES frames were chosen: user (DICOM picker), dataset (ACDC Info.cfg) or auto."""
     if frames and frames.get("ed_frame") is not None:
         return "user"
     return "dataset" if demo else "auto"
@@ -174,7 +174,7 @@ def frame_source(frames: dict[str, Any] | None, demo: bool) -> str:
 
 def exam_facts(out_dir: Path, case: dict[str, Any], frames: dict[str, Any] | None = None, *,
                demo: bool = False) -> dict[str, Any]:
-    """Return sequence facts for the result page: slice count and the ED and ES frames (1-based, as in Info.cfg).
+    """Returns sequence facts for the result page: slice count and the ED and ES frames (1-based, as in Info.cfg).
 
     frame_source says who chose the frames; auto_ed and auto_es are the automatic choice shown on the picker.
     """
@@ -196,7 +196,7 @@ def exam_facts(out_dir: Path, case: dict[str, Any], frames: dict[str, Any] | Non
 
 
 def figures_from(out_dir: Path) -> dict[str, str]:
-    """Return the pipeline figures as data URIs (the report embeds them; it draws nothing itself)."""
+    """Returns the pipeline figures as data URIs (the report embeds them; it draws nothing itself)."""
     out: dict[str, str] = {}
     for key, name in FIGURE_FILES.items():
         path = out_dir / name
@@ -242,7 +242,7 @@ def run_module5(module5_input: dict[str, Any], llm: dict[str, Any], *, generate_
 
 
 def build_patient(intake: dict[str, Any], case: dict[str, Any], *, demo: bool) -> dict[str, Any]:
-    """Return the patient dict of the report: intake fields plus height and weight from the case when not typed."""
+    """Returns the patient dict of the report: intake fields plus height and weight from the case when not typed."""
     meta = case.get("metadata") or {}
     patient = dict(intake)
     copied = bool(patient.pop("hw_from_demo", False)) and demo
@@ -262,7 +262,7 @@ PATIENT_VIEW_KEYS = ("id", "name", "birthdate", "age", "sex", "height_cm", "weig
 
 
 def patient_view(patient: dict[str, Any], metrics: dict[str, Any]) -> dict[str, Any]:
-    """Return the patient block of the result page. It goes only into report/report.json of this case."""
+    """Returns the patient block of the result page. It goes only into report/report.json of this case."""
     out = {k: patient.get(k) for k in PATIENT_VIEW_KEYS}
     out["bsa"] = (metrics.get("derived") or {}).get("bsa")
     return out
@@ -272,7 +272,7 @@ def compose_case(out_dir: Path, report_dir: Path, intake: dict[str, Any], llm: d
                  demo: bool, generate_fn: Callable[..., dict] | None = None, arms_file: Path | None = None,
                  index_dir: Path | None = None, on_step: Callable[[dict], None] | None = None,
                  frames: dict[str, Any] | None = None) -> dict[str, Any]:
-    """Write the final report of one case into report_dir. Return a small summary (no identity).
+    """Writes the final report of one case into report_dir. Returns a small summary (no identity).
 
     frames is the DICOM frame choice of the user (ed_frame, es_frame, auto), or None.
     """

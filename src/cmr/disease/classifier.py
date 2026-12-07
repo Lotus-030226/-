@@ -102,7 +102,7 @@ class DiseaseClassifier:
         qc_status: str = "pass",
         case_id: str = "",
     ) -> dict[str, Any]:
-        """Predict normalized class scores and review-required candidate for one case."""
+        """Predicts normalized class scores and review-required candidate for one case."""
         base: dict[str, Any] = {
             "case_id": case_id,
             "decision_status": "insufficient_data",
@@ -162,7 +162,7 @@ def _bootstrap_macro_f1_ci(
     n_boot: int = 1000,
     seed: int = 42,
 ) -> list[float] | None:
-    """Compute bootstrap 95% CI of macro-F1 over classes present in each resample."""
+    """Computes bootstrap 95% CI of macro-F1 over classes present in each resample."""
     n = len(y_true)
     if n < 2:
         return None
@@ -187,7 +187,7 @@ def _bootstrap_macro_f1_ci(
 
 
 def evaluate_predictions(rows: list[dict[str, Any]], *, n_boot: int = 1000, seed: int = 42) -> dict[str, Any]:
-    """Evaluate disease candidate predictions against ground-truth dataset labels."""
+    """Evaluates disease candidate predictions against ground-truth dataset labels."""
     if not rows:
         raise ValueError("Need at least one prediction row to evaluate")
     attempted = len(rows)
@@ -253,7 +253,7 @@ def nested_cv_fit(
     seed: int = 42,
     candidates: tuple[dict[str, Any], ...] = DEFAULT_CANDIDATES,
 ) -> tuple[DiseaseClassifier, dict[str, Any]]:
-    """Run patient-level stratified 5x3 nested CV (LR vs RF on G11) and fit the final model."""
+    """Runs patient-level stratified 5x3 nested CV (LR vs RF on G11) and fits the final model."""
     ordered = sorted(records, key=lambda r: str(r["case_id"]))
     ids = [str(r["case_id"]) for r in ordered]
     if len(ids) != len(set(ids)):
@@ -376,7 +376,7 @@ def nested_cv_fit(
 
 
 def save_classifier(classifier: DiseaseClassifier, path: Path | str) -> Path:
-    """Persist a DiseaseClassifier artifact atomically via a temp file and Path.replace."""
+    """Persists a DiseaseClassifier artifact atomically via a temp file and Path.replace."""
     dest = Path(path)
     dest.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(
@@ -393,7 +393,7 @@ def save_classifier(classifier: DiseaseClassifier, path: Path | str) -> Path:
 
 
 def load_classifier(path: Path | str) -> DiseaseClassifier:
-    """Load a DiseaseClassifier artifact saved with joblib."""
+    """Loads a DiseaseClassifier artifact saved with joblib."""
     obj = joblib.load(Path(path))
     if not isinstance(obj, DiseaseClassifier):
         raise TypeError(f"Expected DiseaseClassifier in {path}, got {type(obj).__name__}")

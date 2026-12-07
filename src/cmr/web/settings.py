@@ -57,7 +57,7 @@ class SettingsError(ValueError):
 
 
 def default_settings(template_model: str | None = None) -> dict[str, Any]:
-    """Return the default settings. Local services use the loopback address."""
+    """Returns the default settings. Local services use the loopback address."""
     host = "127.0.0.1"
     return {
         "mode": "none",
@@ -70,7 +70,7 @@ def default_settings(template_model: str | None = None) -> dict[str, Any]:
 
 
 def key_prefix(key: str) -> str | None:
-    """Return the first 4 characters of a long key (the page shows them before a mask), else None."""
+    """Returns the first 4 characters of a long key (the page shows them before a mask), else None."""
     return key[:4] if len(key) >= 12 else None
 
 
@@ -104,7 +104,7 @@ def max_tokens_of(settings: dict[str, Any]) -> int:
 
 
 def public_view(settings: dict[str, Any]) -> dict[str, Any]:
-    """Return the settings without any key. A key becomes key_set and key_prefix (first 4 characters, long keys only)."""
+    """Returns the settings without any key. A key becomes key_set and key_prefix (first 4 characters, long keys only)."""
     out: dict[str, Any] = {"mode": settings["mode"]}
     for name in ("gemini", "omlx", "ollama", "custom"):
         sec = {k: v for k, v in settings[name].items() if k != "api_key"}
@@ -136,7 +136,7 @@ def _is_mask(value: str) -> bool:
 
 
 def check_local_url(url: str, label: str) -> None:
-    """Raise SettingsError when the URL is not a local (loopback) http URL."""
+    """Raises SettingsError when the URL is not a local (loopback) http URL."""
     try:
         _validate_local_omlx_base_url(url)
     except ValueError:
@@ -144,7 +144,7 @@ def check_local_url(url: str, label: str) -> None:
 
 
 def check_custom_url(url: str) -> bool:
-    """Return True for a loopback custom URL. Raise SettingsError for a bad URL or a cloud URL without https."""
+    """Returns True for a loopback custom URL. Raises SettingsError for a bad URL or a cloud URL without https."""
     try:
         return validate_custom_base_url(url)
     except ValueError:
@@ -178,11 +178,14 @@ def _deadline(value: Any) -> int:
 
 def merge_update(current: dict[str, Any], body: dict[str, Any], *, require_ack: bool = True,
                  require_model: bool = True) -> dict[str, Any]:
-    """Return new settings from a PUT body.
+    """Returns new settings from a PUT body.
 
-    Keys: a missing or null api_key, or the masked display of the stored key, keeps the stored key.
-    An empty api_key or clear_key=true removes it. require_ack=False is for the connection test and the model
-    list of a draft (nothing is saved, no case data is sent). require_model=False is for the model list only.
+    Keys: a missing or null api_key keeps the stored key.
+    The masked display of the stored key also keeps it.
+    An empty api_key or clear_key=true removes it.
+    require_ack=False is for the connection test and the model list of a draft.
+    In that case, nothing is saved and no case data is sent.
+    require_model=False is for the model list only.
     """
     if not isinstance(body, dict):
         raise SettingsError("設定格式不正確", "bad_format", label="settings")
@@ -310,7 +313,9 @@ def arm_name_for(settings: dict[str, Any]) -> str:
 
 
 def build_arm(settings: dict[str, Any], arms: dict[str, Any]) -> dict[str, Any] | None:
-    """Return an arm dict made from the arm D template, or None for mode none. Never edits the arms file.
+    """Returns an arm dict made from the arm D template, or None for mode none.
+
+    The function never edits the arms file.
 
     Provider and place by mode and API format:
       gemini                       gemini / gemini_api
@@ -363,7 +368,7 @@ def _env_for(settings: dict[str, Any]) -> dict[str, str]:
 
 
 def _providers(arms: dict[str, Any]) -> dict[str, Any]:
-    """Return the providers config with one key name for every provider (the key of the current mode)."""
+    """Returns the providers config with one key name for every provider (the key of the current mode)."""
     providers = copy.deepcopy(arms.get("providers") or {})
     providers.setdefault("gemini", {"base_url": GEMINI_BASE_URL})
     for name in ("gemini", "omlx", "openai", "anthropic"):
@@ -373,7 +378,7 @@ def _providers(arms: dict[str, Any]) -> dict[str, Any]:
 
 
 def make_client_factory(settings: dict[str, Any]) -> Callable[..., Any]:
-    """Return a client factory for module 5. The key comes from the settings, never from .env."""
+    """Returns a client factory for module 5. The key comes from the settings, never from .env."""
     env = _env_for(settings)
 
     def factory(arm_run: dict[str, Any], providers: dict[str, Any], defaults: dict[str, Any]) -> Any:
@@ -394,7 +399,7 @@ _NAMES = {"gemini": "Gemini API", "omlx": "oMLX", "ollama": "Ollama", "custom": 
 
 
 def list_models(settings: dict[str, Any], arms: dict[str, Any], timeout_s: float = 8.0) -> list[str]:
-    """Return the model ids of the provider of the current mode. Raise SettingsError with a safe message."""
+    """Returns the model ids of the provider of the current mode. Raises SettingsError with a safe message."""
     mode = settings["mode"]
     if mode == "gemini" and not settings["gemini"].get("api_key"):
         raise SettingsError("尚未設定 Gemini API key", "gemini_key_required")
@@ -419,7 +424,7 @@ def list_models(settings: dict[str, Any], arms: dict[str, Any], timeout_s: float
 
 
 def _friendly_error(mode: str, settings: dict[str, Any], raw: str) -> tuple[Any, ...]:
-    """Return (message, key, params) for SettingsError. The message never holds a raw error text."""
+    """Returns (message, key, params) for SettingsError. The message never holds a raw error text."""
     name = _NAMES.get(mode, mode)
     url = "" if mode == "gemini" else settings[mode]["base_url"]
     where = f"（{url}）" if url else ""
@@ -436,7 +441,7 @@ def _friendly_error(mode: str, settings: dict[str, Any], raw: str) -> tuple[Any,
 
 
 def check_connection(settings: dict[str, Any], arms: dict[str, Any]) -> dict[str, Any]:
-    """Make one small request (the model list) and check that the chosen model exists. Send no case data."""
+    """Makes one small request (the model list) and checks that the chosen model exists. Sends no case data."""
     mode = settings["mode"]
     if mode == "none":
         return {"ok": True, "message": "不使用 AI：不需要連線。", "key": "none_ok", "params": {}}

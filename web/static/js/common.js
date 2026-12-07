@@ -39,7 +39,7 @@ function icon(name) {
     'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + (ICON_PATHS[name] || "") + "</svg>";
 }
 
-/* Read JSON. The thrown error has status, code, key, params and fields (all optional). */
+/* Reads JSON. The thrown error has status, code, key, params and fields (all optional). */
 async function fetchJson(url, opts) {
   let r;
   try {

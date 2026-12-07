@@ -1,4 +1,4 @@
-"""Regression tests for round-3 RAG review fixes. No network."""
+"""Tests regressions of the round-3 RAG review. No network."""
 from __future__ import annotations
 
 import json
@@ -54,7 +54,7 @@ def _case(case_id: str = ANON_ID, **extra: Any) -> dict[str, Any]:
 
 
 def test_prompt_factory_and_key_not_exposed_on_module() -> None:
-    """Module globals do not expose _make_deidentified_prompt or _PROMPT_KEY; direct build fails."""
+    """Checks that module globals do not expose _make_deidentified_prompt or _PROMPT_KEY, and that a direct build fails."""
     assert not hasattr(prompt_mod, "_make_deidentified_prompt")
     assert not hasattr(prompt_mod, "_PROMPT_KEY")
     assert not hasattr(prompt_mod, "_seal_prompt_fields")
@@ -78,7 +78,7 @@ def test_prompt_factory_and_key_not_exposed_on_module() -> None:
 
 
 def test_str_subclass_rejected_by_prompt_and_scan_guards() -> None:
-    """A str subclass fails prompt validation, payload checks, and scan_prompt_text."""
+    """Checks that a str subclass fails prompt validation, payload checks and scan_prompt_text."""
 
     class EvilStr(str):
         pass
@@ -129,7 +129,7 @@ def test_str_subclass_rejected_by_prompt_and_scan_guards() -> None:
 def test_build_index_reports_scan_hits_without_aborting(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """build_index scans all passages, reports hits in manifest and log, and finishes the build."""
+    """Checks that build_index scans all passages, reports hits in the manifest and log, and finishes the build."""
     corpus_dir = tmp_path / "corpus"
     corpus_dir.mkdir()
     (corpus_dir / "guide.txt").write_text(
@@ -171,7 +171,7 @@ def test_build_index_reports_scan_hits_without_aborting(
 def test_run_arm_drops_odd_passage_and_logs_id_without_aborting(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """run_arm scans retrieved passages only, drops one odd passage, logs its id, and finishes."""
+    """Checks that run_arm scans retrieved passages only, drops one odd passage, logs its id and finishes."""
     embedder = HashingEmbedder(dim=256)
     index = VectorIndex(tmp_path / "idx", embedder=embedder)
     index.upsert_passages(
@@ -299,7 +299,12 @@ def test_run_arm_drops_odd_passage_and_logs_id_without_aborting(
 
 
 def test_reply_parser_skips_pre_parse_redact_and_masks_only_long_secrets(tmp_path: Path) -> None:
-    """Reply parsing runs before masking; only registered secrets >= 8 chars are masked with a flag."""
+    """Checks reply parsing and masking.
+
+    - Reply parsing runs before masking.
+    - The code masks only registered secrets of 8 or more chars.
+    - The code sets a flag when it masks.
+    """
     short_secret = "abcd"
     long_secret = "AIzaSy-REPLY-SECRET-8899"
     register_log_secret(short_secret)
@@ -399,7 +404,7 @@ def test_reply_parser_skips_pre_parse_redact_and_masks_only_long_secrets(tmp_pat
 
 
 def test_error_path_never_prints_raw_id_from_dict_keys() -> None:
-    """Raw patient IDs in dict keys or error paths are rejected and never echoed."""
+    """Checks that the code rejects raw patient IDs in dict keys or error paths and never echoes them."""
     c1 = _case()
     c1["extra"] = {"patient101": {"Group": "DCM"}}
     with pytest.raises(ValueError, match="Raw patient identifier") as exc1:
@@ -434,7 +439,7 @@ def test_error_path_never_prints_raw_id_from_dict_keys() -> None:
     ],
 )
 def test_local_omlx_rejects_non_loopback_base_url_before_request(bad_url: str) -> None:
-    """place: local_omlx rejects any non-loopback base_url before creating a client."""
+    """Checks that place: local_omlx rejects any non-loopback base_url before it creates a client."""
     providers = {
         "omlx": {
             "base_url_env": "OMLX_BASE_URL",
@@ -462,7 +467,7 @@ def test_local_omlx_rejects_non_loopback_base_url_before_request(bad_url: str) -
     ],
 )
 def test_local_omlx_accepts_loopback_base_urls(good_url: str) -> None:
-    """place: local_omlx accepts 127.0.0.1, ::1, and localhost base URLs."""
+    """Checks that place: local_omlx accepts 127.0.0.1, ::1 and localhost base URLs."""
     httpx = pytest.importorskip("httpx")
     providers = {
         "omlx": {
@@ -488,7 +493,7 @@ def test_local_omlx_accepts_loopback_base_urls(good_url: str) -> None:
 
 
 def test_prepare_case_input_applies_short_text_to_aha17_and_classifier_fields() -> None:
-    """prepare_case_input filters long and non-string values on aha17 and classifier fields."""
+    """Checks that prepare_case_input filters long and non-string values on aha17 and classifier fields."""
     case = _case(
         aha17=[
             {
@@ -547,11 +552,11 @@ def test_prepare_case_input_applies_short_text_to_aha17_and_classifier_fields() 
     assert clf["review_reasons"] == ["RESEARCH_CANDIDATE_REQUIRES_REVIEW"]
 
 
-# --- Step 8: paired comparison renamed to rag_gemini_carbon ------------------------------------
+# --- Step 8: paired comparison named rag_gemini_carbon ------------------------------------------
 
 
 def test_arms_config_uses_rag_gemini_carbon_comparison() -> None:
-    """configs/rag_arms.yaml names the E vs F paired comparison rag_gemini_carbon."""
+    """Checks that configs/rag_arms.yaml names the E vs F paired comparison rag_gemini_carbon."""
     cfg = load_arms_config()
     paired = {item["name"]: (item["arm_a"], item["arm_b"]) for item in cfg["paired_comparisons"]}
     assert "rag_gemini_flash" not in paired
@@ -562,7 +567,7 @@ def test_arms_config_uses_rag_gemini_carbon_comparison() -> None:
 
 
 def test_local_omlx_client_ignores_proxy_environment(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A shell HTTP_PROXY must not route 127.0.0.1 traffic (prompt and key) through a proxy."""
+    """Checks that a shell HTTP_PROXY does not route 127.0.0.1 traffic (prompt and key) through a proxy."""
     httpx = pytest.importorskip("httpx")
     for name in ("HTTP_PROXY", "http_proxy", "ALL_PROXY", "all_proxy"):
         monkeypatch.setenv(name, "http://proxy.invalid:3128")
@@ -580,7 +585,7 @@ def test_local_omlx_client_ignores_proxy_environment(monkeypatch: pytest.MonkeyP
 
 
 def test_omlx_provider_without_place_still_requires_loopback() -> None:
-    """An omlx arm that forgets `place` must still be checked for a loopback base_url."""
+    """Checks that an omlx arm without `place` still gets the loopback base_url check."""
     providers = {"omlx": {"api_key_env": "OMLX_API_KEY", "default_base_url": "http://127.0.0.1:8000/v1"}}
     with pytest.raises(ValueError, match="loopback"):
         build_client_for_arm(
@@ -593,7 +598,7 @@ def test_omlx_provider_without_place_still_requires_loopback() -> None:
 
 
 def test_local_omlx_request_turns_thinking_off_by_default_and_can_turn_it_on() -> None:
-    """Local thinking models must not spend the token cap on reasoning text unless the arm asks for it."""
+    """Checks that local thinking models do not spend the token cap on reasoning text unless the arm asks for it."""
     httpx = pytest.importorskip("httpx")
     seen: list[dict] = []
 

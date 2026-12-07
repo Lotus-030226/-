@@ -1,4 +1,4 @@
-"""Tests for bibliography passage filtering in the RAG corpus and index build."""
+"""Tests bibliography passage filtering in the RAG corpus and index build."""
 from __future__ import annotations
 
 import json
@@ -104,7 +104,7 @@ def test_manifest_counts_and_stable_ids(tmp_path: Path) -> None:
     ],
 )
 def test_short_bibliography_tail_fragments_are_dropped(text: str) -> None:
-    """One or two citations that fill most of a short passage are bibliography tails."""
+    """Checks that one or two citations that fill most of a short passage count as a bibliography tail."""
     assert is_reference_passage(text, None)
 
 

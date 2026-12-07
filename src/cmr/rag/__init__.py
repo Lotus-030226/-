@@ -1,4 +1,4 @@
-"""RAG report-generation experiment package (corpus, numpy cosine store, prompts, clients, runner, evaluation)."""
+"""Provides the RAG report-generation experiment: corpus, numpy cosine store, prompts, clients, runner and evaluation."""
 from __future__ import annotations
 
 import importlib

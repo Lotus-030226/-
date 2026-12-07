@@ -1,4 +1,4 @@
-"""Render the diagnose report as one self-contained HTML file (Traditional Chinese, no external requests)."""
+"""Renders the diagnose report as one self-contained HTML file (Traditional Chinese, no external requests)."""
 from __future__ import annotations
 
 import base64
@@ -73,7 +73,7 @@ def _img(figures: dict[str, bytes], key: str, alt: str) -> str:
 
 
 def _marked(text: Any, marks: list[list[Any]] | None) -> str:
-    """Escape text and tint each checked number: green = matches its metric, amber = not checked."""
+    """Escapes text and tints each checked number: green = matches its metric, amber = not checked."""
     text = "" if text is None else str(text)
     out, last = [], 0
     for start, end, state in sorted(marks or []):
@@ -95,7 +95,7 @@ def _reason(code: str) -> str:
 
 
 def render_report_html(report: dict[str, Any], figures: dict[str, bytes]) -> str:
-    """Return the full HTML text of one report."""
+    """Returns the full HTML text of one report."""
     status = report.get("status", "not_reliable")
     label, cls = STATUS_TEXT.get(status, (status, "info"))
     v = report.get("versions") or {}

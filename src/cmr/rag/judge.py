@@ -1,7 +1,8 @@
-"""Support judge: ask a local LLM whether one guideline passage supports one claim.
+"""Judges support: asks a local LLM whether one guideline passage supports one claim.
 
-The prompt comes from the sealed choke point (cmr.rag.prompt.build_judge_messages). The input is a claim
-text and a passage text only. A program check verifies the quoted evidence against the passage.
+The prompt comes from the sealed choke point (cmr.rag.prompt.build_judge_messages).
+The input is a claim text and a passage text only.
+A program check verifies the quoted evidence against the passage.
 """
 from __future__ import annotations
 
@@ -37,7 +38,7 @@ _MIN_SENTENCE_CHARS = 30
 
 @dataclass(frozen=True)
 class JudgeResult:
-    """One judge verdict. label is one of LABELS or 'error'."""
+    """Holds one judge verdict. label is one of LABELS or 'error'."""
 
     label: str
     quote: str = ""
@@ -56,12 +57,12 @@ class JudgeResult:
 
 
 def normalize_ws(text: str) -> str:
-    """Collapse every whitespace run to one space and strip the ends."""
+    """Collapses every whitespace run to one space and strips the ends."""
     return " ".join(str(text).split())
 
 
 def quote_in_passage(quote: str, passage: str) -> bool:
-    """Return True when quote is a non-empty substring of passage, ignoring whitespace differences."""
+    """Returns True when quote is a non-empty substring of passage, ignoring whitespace differences."""
     norm_quote = normalize_ws(quote)
     return bool(norm_quote) and norm_quote in normalize_ws(passage)
 
@@ -81,7 +82,7 @@ def _find_label_object(text: str) -> dict[str, Any] | None:
 
 
 def parse_judge_output(raw_text: str) -> dict[str, Any] | None:
-    """Extract the judge JSON object from model text. Tolerates think blocks, fences and extra prose.
+    """Extracts the judge JSON object from model text. Tolerates think blocks, fences and extra prose.
 
     Returns None when no JSON object with a "label" key exists.
     """
@@ -97,10 +98,10 @@ def parse_judge_output(raw_text: str) -> dict[str, Any] | None:
 
 
 def sanitize_passage(text: str) -> tuple[str, int]:
-    """Drop sentences that the personal-data scan flags (page headers, download banners, dates, URLs).
+    """Drops sentences that the personal-data scan flags (page headers, download banners, dates, URLs).
 
     Guideline pages carry such boilerplate. Dropping a flagged sentence keeps the scan strict.
-    Return (clean text, number of dropped sentences).
+    Returns (clean text, number of dropped sentences).
     """
     kept: list[str] = []
     dropped = 0
@@ -120,13 +121,13 @@ def _number_values(text: str) -> set[float]:
 
 
 def numbers_missing(claim: str, passage: str) -> list[str]:
-    """Return the numbers in claim that do not occur in passage (compared as values)."""
+    """Returns the numbers in claim that do not occur in passage (compared as values)."""
     have = _number_values(passage)
     return [m.group(0) for m in _NUMBER_RE.finditer(claim) if float(m.group(0)) not in have]
 
 
 def finalize_verdict(parsed: Mapping[str, Any] | None, passage: str) -> JudgeResult:
-    """Validate a parsed object and apply the program checks (label set, quote, reason length)."""
+    """Validates a parsed object and applies the program checks (label set, quote, reason length)."""
     if not isinstance(parsed, Mapping):
         return JudgeResult(ERROR_LABEL, flags=(FLAG_PARSE_ERROR,))
     raw_label = parsed.get("label")
@@ -164,9 +165,9 @@ def judge_claim(
     salts: Sequence[str] = (),
     secrets: Sequence[str] = (),
 ) -> JudgeResult:
-    """Ask the client whether passage supports claim. Retries on client errors and unparsable output.
+    """Asks the client whether passage supports claim. Retries on client errors and unparsable output.
 
-    A prompt that fails the pre-send scan is not sent: the result is 'error' with flag prompt_blocked.
+    A prompt that fails the pre-send scan is not sent. The result is 'error' with flag prompt_blocked.
     """
     passage, dropped_n = sanitize_passage(passage)
     extra_flags = (FLAG_PASSAGE_SENTENCES_DROPPED,) if dropped_n else ()
@@ -189,9 +190,9 @@ def judge_claim(
 
 
 def _apply_number_check(result: JudgeResult, claim: str, passage: str, extra_flags: tuple[str, ...]) -> JudgeResult:
-    """Program check: a number in the claim that the passage never states makes the claim contradicted.
+    """Marks a claim as contradicted when it holds a number that the passage never states.
 
-    The language model does not catch changed numbers reliably (calibration 2026-12-03), so this check is in code.
+    The language model does not catch changed numbers reliably (calibration 2026-12-03), so the code checks this.
     """
     flags = tuple(result.flags) + extra_flags
     label = result.label
@@ -209,7 +210,7 @@ def _apply_number_check(result: JudgeResult, claim: str, passage: str, extra_fla
 class CalibrationReport:
     accuracy: float
     n: int
-    # confusion[expected][predicted] = count; predicted includes 'error'.
+    # confusion[expected][predicted] = count. predicted includes 'error'.
     confusion: dict[str, dict[str, int]]
     results: list[JudgeResult] = field(default_factory=list)
 
@@ -224,7 +225,7 @@ def calibrate(
     retries: int = 1,
     model: str | None = None,
 ) -> CalibrationReport:
-    """Run the judge on (claim, passage, expected_label) pairs. Return accuracy and a confusion table."""
+    """Runs the judge on (claim, passage, expected_label) pairs. Returns accuracy and a confusion table."""
     columns = (*LABELS, ERROR_LABEL)
     confusion: dict[str, dict[str, int]] = {}
     results: list[JudgeResult] = []
@@ -243,7 +244,7 @@ def calibrate(
 
 
 def _passage_fields(item: Any) -> tuple[str, str]:
-    """Return (doc_id, text) from an object, a mapping, or a (doc_id, text) tuple."""
+    """Returns (doc_id, text) from an object, a mapping, or a (doc_id, text) tuple."""
     if isinstance(item, Mapping):
         return str(item["doc_id"]), str(item["text"])
     if isinstance(item, (tuple, list)):
@@ -252,13 +253,13 @@ def _passage_fields(item: Any) -> tuple[str, str]:
 
 
 def split_sentences(text: str) -> list[str]:
-    """Split text into sentences long enough to serve as a claim."""
+    """Splits text into sentences long enough to serve as a claim."""
     parts = (normalize_ws(p) for p in _SENTENCE_SPLIT_RE.split(text))
     return [p for p in parts if len(p) >= _MIN_SENTENCE_CHARS]
 
 
 def change_number(sentence: str, rng: random.Random) -> str | None:
-    """Replace one number in sentence with a different value. Return None when it has no number."""
+    """Replaces one number in sentence with a different value. Returns None when it has no number."""
     matches = list(_NUMBER_RE.finditer(sentence))
     if not matches:
         return None
@@ -277,7 +278,9 @@ def change_number(sentence: str, rng: random.Random) -> str | None:
 
 
 def make_calibration_pairs(passages: Sequence[Any], rng: random.Random) -> list[tuple[str, str, str]]:
-    """Build (claim, passage_text, expected_label) pairs with known answers. Deterministic for a seeded rng.
+    """Builds (claim, passage_text, expected_label) pairs with known answers.
+
+    The result is deterministic for a seeded rng.
 
     For each passage with a usable sentence:
     - claim = the sentence, passage = its own text -> 'supported'

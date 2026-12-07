@@ -1,4 +1,4 @@
-"""Calibrate the support judge on built pairs, then judge the drafted recommendation table.
+"""Calibrates the support judge on built pairs, then judges the drafted recommendation table.
 
 Local oMLX only. Guideline text only (no patient data). Usage:
   uv run --extra rag python scripts/run_judge_calibration.py --out docs/results/rag/judge --arm D

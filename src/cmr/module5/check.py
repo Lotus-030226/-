@@ -1,19 +1,28 @@
-"""Conformance check of the module 5 text (spec section 9 and the rules of section 5).
+"""Checks the module 5 text against the rules of spec section 9 and section 5.
 
 The check compares strings and numbers. It does not understand meaning.
-Limits (they are real, read them):
-- A passed check does not mean the content is right. A doctor must still read the draft.
-- A direction word (偏高, 偏低, 正常 ...) is bound to the metric mention before it in the same sentence, up to
-  the next metric mention. A metric that the text names in another way (a pronoun, a new alias) is not found.
-- A number is bound to the nearest metric name before it in the same clause that has the same unit.
-- Chinese numerals (四十, 五成) and numbers without a listed unit are not checked, except the words for a
-  probability next to a number.
-- Names, relative dates (上週三) and spelled-out dates can pass. The check is no de-identification.
-A disease name after a negation word in the same clause is allowed ("排除心肌梗塞時…", "不可據此推論肥厚型心肌病變"),
-although the prompt asks for the name only in the one candidate sentence. The rule cannot tell a negation of the
-disease from a negation of something else, so a negated name is not flagged.
-Spec 5.6 (modalities the system cannot measure) and 5.3 (wall thickness verdicts) are checked by word lists.
-A failed check never edits the text. The caller returns status failed instead.
+Limits:
+- A passed check does not prove the content is right.
+- A doctor must still read the draft.
+- A direction word (偏高, 偏低, 正常 ...) binds to a metric mention.
+  The mention is the one before the word in the same sentence.
+  The binding stops at the next metric mention.
+- The check does not find a metric that the text names in another way (a pronoun, a new alias).
+- A number binds to the nearest metric name before it.
+  The name must be in the same clause and have the same unit.
+- The check skips Chinese numerals (四十, 五成) and numbers without a listed unit.
+- The check still reads the words for a probability next to a number.
+- Names, relative dates (上週三) and spelled-out dates can pass.
+- The check is no de-identification.
+
+A disease name after a negation word in the same clause is allowed.
+Examples: "排除心肌梗塞時…", "不可據此推論肥厚型心肌病變".
+The prompt asks for the name only in the one candidate sentence.
+The rule cannot tell a negated disease from another negation.
+So the rule does not flag a negated name.
+Word lists check spec 5.6 (modalities the system cannot measure).
+Word lists also check spec 5.3 (wall thickness verdicts).
+A failed check never edits the text. The caller returns status failed.
 """
 from __future__ import annotations
 
@@ -68,9 +77,9 @@ _ASCII_EXTRA = str.maketrans(
 
 
 def _ascii(text: str) -> str:
-    """Full-width digits, letters and the signs @ . + - / _ % > < = become ASCII. The length stays the same.
+    """Converts full-width digits, letters and the signs @ . + - / _ % > < = to ASCII. The length stays the same.
 
-    Other decimal digits (Arabic-Indic, mathematical bold ...) become ASCII digits too.
+    Other decimal digits (Arabic-Indic, mathematical bold ...) also become ASCII digits.
     """
     view = fold_width(text).translate(_ASCII_EXTRA)
     if view.isascii():
@@ -92,7 +101,7 @@ def _spans(text: str, splitter: re.Pattern[str], start: int = 0, end: int | None
 
 
 def _sentences(text: str) -> list[tuple[int, int]]:
-    """Return (start, end) spans of the sentences. The separators stay out of the spans."""
+    """Returns (start, end) spans of the sentences. The separators stay out of the spans."""
     return _spans(text, _SENT_SPLIT_RE)
 
 
@@ -105,7 +114,7 @@ def _span_of(spans: Sequence[tuple[int, int]], pos: int) -> tuple[int, int]:
 
 
 def marker_numbers(sentence: str) -> list[int]:
-    """Return the citation numbers of all [n] markers in the sentence ([1,2] and [1-3] included)."""
+    """Returns the citation numbers of all [n] markers in the sentence ([1,2] and [1-3] included)."""
     numbers: list[int] = []
     for match in _MARKER_RE.finditer(sentence):
         body = match.group(1)
@@ -122,7 +131,7 @@ def marker_numbers(sentence: str) -> list[int]:
 # ---------------------------------------------------------------------------
 
 def _mention_regex(names_by_key: Mapping[str, Sequence[str]]) -> tuple[re.Pattern[str], dict[str, str]]:
-    """One regex for all names, longest first, with ASCII word bounds. Returns (regex, lowercase name -> key)."""
+    """Builds one regex for all names, longest first, with ASCII word bounds. Returns (regex, lowercase name -> key)."""
     pairs = sorted(
         ((name, key) for key, names in names_by_key.items() for name in names if name),
         key=lambda item: -len(item[0]),
@@ -160,7 +169,7 @@ VENTRICLE_NAMES = {
 
 
 def blocked_subjects(module5_input: Mapping[str, Any]) -> set[str]:
-    """Return the blocked keys, plus a pseudo key for a ventricle whose every metric is blocked."""
+    """Returns the blocked keys, plus a pseudo key for a ventricle whose every metric is blocked."""
     blocked = {k for k in module5_input.get("blocked_keys") or [] if isinstance(k, str)}
     if _RV_KEYS <= blocked:
         blocked.add("__rv__")
@@ -172,7 +181,7 @@ def blocked_subjects(module5_input: Mapping[str, Any]) -> set[str]:
 def find_mentions(
     text: str, module5_input: Mapping[str, Any], *, with_ventricles: bool = False
 ) -> list[tuple[int, int, str]]:
-    """Return (start, end, key) of every metric mention in the text, sorted by position."""
+    """Returns (start, end, key) of every metric mention in the text, sorted by position."""
     names = _all_names(module5_input)
     if with_ventricles:
         for pseudo in blocked_subjects(module5_input) & set(VENTRICLE_NAMES):
@@ -241,13 +250,13 @@ def _bad_item(view: str, start: int, end: int) -> dict[str, Any]:
 
 
 def canonical_unit(unit: str) -> str:
-    """Return the unit in one spelling (mL/m2 and mL/m² are the same unit)."""
+    """Returns the unit in one spelling (mL/m2 and mL/m² are the same unit)."""
     text = re.sub(r"\s+", "", _ascii(str(unit))).replace("/m2", "/m²")
     return _UNIT_CANON.get(text.lower(), text)
 
 
 def extract_numbers_with_units(text: str) -> list[dict[str, Any]]:
-    """Return the numbers that carry a unit of the spec list. A range gives one entry per end.
+    """Returns the numbers that carry a unit of the spec list. A range gives one entry per end.
 
     A thousands separator belongs to one number: 1,150.0 mL is 1150.0.
     """
@@ -274,13 +283,13 @@ def extract_numbers_with_units(text: str) -> list[dict[str, Any]]:
                     "text": f"{'-' if negative and group == 'a' else ''}{raw}{match.group('unit')}",
                 }
             )
-    # A number that is cut or malformed must not pass as a smaller number: "1 03.2 g/m²" (a space or a
-    # zero-width character inside), "¹03.2 g/m²", "1,03.2 g/m²", "103,2 g/m²". Each one is a "bad" item.
+    # A cut or malformed number must not pass as a smaller number. Each one is a "bad" item.
+    # Examples: "1 03.2 g/m²" (a space or a zero-width character inside), "¹03.2 g/m²", "1,03.2 g/m²", "103,2 g/m²".
     good = [(m.start(), m.end()) for m in _NUM_UNIT_RE.finditer(view)]
     for match in _BAD_NUM_RE.finditer(view):
         if not any(a < match.end() and match.start() < b for a, b in good):
             found.append(_bad_item(view, match.start(), match.end()))
-    for match in _PERCENT_WORD_RE.finditer(view):  # 百分之四十 (a Chinese numeral) is not read; 百分之 40 is
+    for match in _PERCENT_WORD_RE.finditer(view):  # The check skips 百分之四十 (a Chinese numeral) and reads 百分之 40.
         found.append(
             {
                 "raw": match.group("a"),
@@ -312,7 +321,7 @@ def _is_number(value: Any) -> bool:
 
 
 def free_numbers(module5_input: Mapping[str, Any]) -> dict[str, list[float]]:
-    """Numbers that need no metric name: BSA, heart rate and the regional values. Metric values are not here."""
+    """Returns the numbers that need no metric name: BSA, heart rate and the regional values. Metric values are not here."""
     pool: dict[str, list[float]] = {}
 
     def add(unit: str, value: Any) -> None:
@@ -343,7 +352,7 @@ def free_numbers(module5_input: Mapping[str, Any]) -> dict[str, list[float]]:
 
 
 def _in_passages(raw: str, value: float, passages: Sequence[str], numbers: Sequence[int]) -> bool:
-    """True when the number is written in one of the cited passages."""
+    """Returns True when one of the cited passages writes the number."""
     spellings = {raw.replace(",", ""), f"{value:g}", f"{abs(value):g}"}
     for n in numbers:
         if not 1 <= n <= len(passages):
@@ -356,7 +365,7 @@ def _in_passages(raw: str, value: float, passages: Sequence[str], numbers: Seque
 
 
 _REF_CUE_RE = re.compile(r"參考|範圍|reference|normal range|正常值")
-# Words for a probability. A research score is not a probability (spec 5, rule 1).
+# Lists the words for a probability. A research score is not a probability (spec 5, rule 1).
 _PROB_RE = re.compile(r"機率|概率|可能性|信心|可信度|confidence|likelihood|probabilit")
 _PROB_NEGATED_RE = re.compile(r"(?:非|不是|不為|並非|不代表|不等於|而非)\s*(?:[一-鿿]{0,4})?$")
 _DIGIT_OR_SHARE_RE = re.compile(r"\d|[一二三四五六七八九十]成|百分之|[一二三四五六七八九十]{1,3}分之")
@@ -391,7 +400,7 @@ def _value_stated_before(
     sentence_span: tuple[int, int],
     unit: str | None,
 ) -> bool:
-    """True when the sentence names the true value of the metric before the number."""
+    """Returns True when the sentence names the true value of the metric before the number."""
     value = metric.get("value")
     if not _is_number(value):
         return False
@@ -411,13 +420,15 @@ def check_numbers(
     n_citations: int = 0,
     passages: Sequence[str] | None = None,
 ) -> dict[str, Any]:
-    """Compare every number with a unit with the input (spec section 9, first row).
+    """Compares every number that has a unit with the input (spec section 9, first row).
 
-    A number is bound to the nearest metric name before it in the same clause that has the same unit, and it
-    must equal the value of that metric. A reference range border is accepted only when the clause says
-    參考/範圍/reference. A number with no metric name (BSA, heart rate, wall values) is compared with the free
-    values of the input. A number that is not in the input passes only when its sentence has a [n] marker
-    (n inside the citation list) and, when the passage texts are given, the cited passage holds the number.
+    A number binds to the nearest metric name before it in the same clause that has the same unit.
+    It must equal the value of that metric.
+    A reference range border passes only when the clause says 參考/範圍/reference.
+    A number with no metric name (BSA, heart rate, wall values) must match a free value of the input.
+    A number that is not in the input passes only with a [n] marker in its sentence.
+    The number n must be inside the citation list.
+    When passage texts are given, the cited passage must also hold the number.
     Words for a probability next to a number are mismatches too.
     """
     metrics = {
@@ -447,8 +458,8 @@ def check_numbers(
         clause_text = text[clause[0] : clause[1]]
         before = [m for m in mentions if clause[0] <= m[0] < item["pos"]]
         if not before:
-            # "LVEF 35.0%，為 40%" and "LVEF 35.0%，參考範圍 51–76%": a clause without a name binds to the
-            # names of the sentence before it.
+            # A clause without a name binds to the names before it in the sentence.
+            # Examples: "LVEF 35.0%，為 40%" and "LVEF 35.0%，參考範圍 51–76%".
             before = [m for m in mentions if sentence_span[0] <= m[0] < item["pos"]]
         bound = next((m for m in reversed(before) if unit_of(m[2]) == item["unit"]), None)
         ok = False
@@ -457,7 +468,7 @@ def check_numbers(
             metric = bound_metric
             if metric is not None:
                 allowed = [metric.get("value")]
-                # A reference border is accepted only when 參考/範圍 stands between the metric name and the number.
+                # A reference border passes only when 參考/範圍 stands between the metric name and the number.
                 if _REF_CUE_RE.search(text[max(bound[1], min(clause[0], item["pos"])) : item["pos"]]) or (
                     bound[1] < clause[0] and _REF_CUE_RE.search(text[clause[0] : item["pos"]])
                 ):
@@ -476,8 +487,8 @@ def check_numbers(
             if bound_metric is None:
                 ok = quoted
             else:
-                # The number belongs to a metric of the input and is not its value. A guideline threshold passes
-                # only after a threshold word, when the true value of the metric is already in the sentence.
+                # The number belongs to a metric of the input but is not its value.
+                # A guideline threshold passes only after a threshold word and only when the sentence has the true value.
                 ok = (
                     quoted
                     and bool(_THRESHOLD_BEFORE_RE.search(text[max(0, item["pos"] - 12) : item["pos"]]))
@@ -486,7 +497,7 @@ def check_numbers(
         if not ok:
             mismatches.append(item["text"])
 
-    # A number without a unit that directly follows a metric name ("LVEF 為 45") is compared with that metric.
+    # Compares a number without a unit that directly follows a metric name ("LVEF 為 45") with that metric.
     unit_positions = {i["pos"] for i in items if not i.get("bad")}
     view = _ascii(text)
     for start, end, key in mentions:
@@ -524,8 +535,8 @@ def check_numbers(
 _DIAGNOSIS_RE = re.compile(
     r"診斷為|確診|患有|罹患|診斷[:：]|診斷是|診斷成立|診斷確立|確定診斷|可診斷|符合.{0,15}診斷|已診斷"
 )
-# Names of diseases. They may stand only in a clause of a research candidate.
-# The plain generic term 心肌病變 is allowed; a typed form (擴張型, 缺血性 and so on) is a disease name.
+# Lists the names of diseases. They may stand only in a clause of a research candidate.
+# The generic term 心肌病變 is allowed. A typed form (擴張型, 缺血性 ...) is a disease name.
 _DISEASE_RE = re.compile(
     r"MINF|DCM|HCM|ARVC|ARVD|擴張[型性]心肌病變?|肥厚[型性]心肌病變?|心肌梗[塞死]|高血壓性心臟病|"
     r"缺血性心臟病|冠心病|心肌缺血|(?<=[型性])心肌病變?|心肌炎|心臟病|右心室發育不良|hypertensive heart disease|"
@@ -557,7 +568,7 @@ def _count_rule(rule: str, pattern: re.Pattern[str], text: str, what: str) -> di
 
 
 def check_diagnosis(text: str) -> dict[str, Any]:
-    """No diagnosis wording, and a disease name only in a clause of a research candidate (non-diagnosis)."""
+    """Checks for no diagnosis wording, and for a disease name only in a clause of a research candidate (non-diagnosis)."""
     hits = [m.group(0) for m in _DIAGNOSIS_RE.finditer(text)]
     for sentence in _sentences(text):
         sentence_text = text[sentence[0] : sentence[1]]
@@ -580,12 +591,12 @@ def check_diagnosis(text: str) -> dict[str, Any]:
 
 
 def check_banned(text: str) -> tuple[dict[str, Any], dict[str, Any]]:
-    """Return the results of the diagnosis rule and the 15 mm rule."""
+    """Returns the results of the diagnosis rule and the 15 mm rule."""
     return check_diagnosis(text), _count_rule("no_15mm", _15MM_RE, text, "15 mm 門檻")
 
 
 def check_dates(text: str) -> dict[str, Any]:
-    """The spec date pattern, the cmr.deid date patterns and spelled-out Chinese dates."""
+    """Checks for dates: the spec date pattern, the cmr.deid date patterns and spelled-out Chinese dates."""
     view = _ascii(text)
     count = len(_DATE_RE.findall(view)) + len(_DATE_ZH_RE.findall(view)) + len(_DATE_DOT_RE.findall(view))
     count += len(_DATE_SPELLED_RE.findall(text))
@@ -593,7 +604,7 @@ def check_dates(text: str) -> dict[str, Any]:
     return {
         "rule": "no_date",
         "ok": count == 0,
-        "detail": "0 次" if not count else "日期出現（內容不複製）",  # the date itself stays out of the detail
+        "detail": "0 次" if not count else "日期出現（內容不複製）",  # The detail never holds the date.
         "items": [],
     }
 
@@ -603,10 +614,11 @@ _ORG_RE = re.compile(r"(?<![A-Za-z])(ESC|AHA|ACC|SCMR|HFSA|ERS|AMSSM|HRS|PACES)(
 
 
 def check_citations(text: str, n_citations: int, titles: Sequence[str] | None = None) -> dict[str, Any]:
-    """The citation list must be non-empty and the text must hold [n] markers inside the list.
+    """Checks the citation list and the [n] markers in the text.
 
-    When titles are given, a year or a society name in a sentence must be in the title of a cited
-    passage (in any title when the sentence has no marker).
+    The list must not be empty. The text must hold [n] markers inside the list.
+    When titles are given, a year or a society name in a sentence must be in the title of a cited passage.
+    When the sentence has no marker, any title is enough.
     """
     problems: list[str] = []
     if n_citations <= 0:
@@ -646,7 +658,7 @@ _TRUNCATED = frozenset({"LENGTH", "MAX_TOKENS"})
 
 
 def check_format(text: str, finish_reason: str | None = None) -> dict[str, Any]:
-    """Plain text with the three titles. No HTML, no Markdown heading, not cut off."""
+    """Checks for plain text with the three titles: no HTML, no Markdown heading, not cut off."""
     problems: list[str] = []
     if not text.strip():
         problems.append("文字是空的")
@@ -690,8 +702,8 @@ _DIRECTION_RE = re.compile(rf"(?P<high>{_HIGH})|(?P<low>{_LOW})|(?P<normal>{_NOR
 _NEGATION_BEFORE_RE = re.compile(
     r"(?:並非|不是|沒有|並無|尚無|未見|並未|不|未|無|非|not)\s*(?:明顯|顯著|有|再|算|太)?\s*$", re.IGNORECASE
 )
-# Range names. "正常範圍" and "正常值" are the name of the range when they stand after 低於, 高於 or in a
-# reference range. After 屬, 屬於, 位於, 落在, 介於, 回到, 符合, 達, 在, 於 they are a verdict "normal".
+# Range names: "正常範圍" and "正常值" name the range after 低於, 高於 or in a reference range.
+# After 屬, 屬於, 位於, 落在, 介於, 回到, 符合, 達, 在, 於 they are the verdict "normal".
 # 超出正常範圍, 在正常範圍之外 and 不在正常範圍內 say "not normal" (kind abnormal).
 _RANGE = r"正常(?:範圍|值|區間|上限|下限|參考值?)"
 _ABNORMAL_PHRASE_RE = re.compile(
@@ -708,10 +720,13 @@ _BLOCK_DIRECTION_RE = re.compile(
 
 
 def check_blocked(text: str, module5_input: Mapping[str, Any]) -> dict[str, Any]:
-    """A blocked metric (or its whole ventricle) may appear only in a sentence that says 未評估 and goes no further.
+    """Checks the mentions of a blocked metric (or its whole ventricle).
 
+    A blocked metric may appear only in a sentence that says 未評估.
+    The sentence must go no further.
     When every metric of one ventricle is blocked, 右心室 / 右室 / RV (or the left side) counts as a name too.
-    After the name the sentence must hold no direction word or estimate ("RVEF 未評估，但看起來偏低").
+    After the name, the sentence must hold no direction word or estimate.
+    Example of a failure: "RVEF 未評估，但看起來偏低".
     """
     blocked = blocked_subjects(module5_input)
     hits: list[str] = []
@@ -738,7 +753,7 @@ def check_blocked(text: str, module5_input: Mapping[str, Any]) -> dict[str, Any]
 
 
 def _claims(span_text: str) -> list[tuple[str, bool]]:
-    """Return (kind, negated) of the direction words in a text span.
+    """Returns (kind, negated) of the direction words in a text span.
 
     kind is high, low, normal or abnormal (abnormal: outside the range, direction not given).
     """
@@ -763,12 +778,12 @@ def _claims(span_text: str) -> list[tuple[str, bool]]:
 
 
 def _conflicts(status: str, kind: str, negated: bool) -> bool:
-    """True when a claim (kind, negated) contradicts the status of the metric."""
+    """Returns True when a claim (kind, negated) contradicts the status of the metric."""
     if status == "na":
         return not negated
     if status not in ("high", "low", "normal"):
         return False
-    if kind == "abnormal":  # outside the range: fine for high and low, wrong for normal
+    if kind == "abnormal":  # Outside the range fits high and low. It does not fit normal.
         return (status == "normal") != negated
     if negated:
         return kind == status
@@ -776,7 +791,7 @@ def _conflicts(status: str, kind: str, negated: bool) -> bool:
 
 
 def metric_claims(text: str, module5_input: Mapping[str, Any]) -> list[dict[str, Any]]:
-    """Return the direction claims that bind to a metric mention (one entry per claim).
+    """Returns the direction claims that bind to a metric mention (one entry per claim).
 
     A condition word (若, 如果, 是否) does not stop the check: "若依參考範圍，LVEF 屬正常" is still a claim.
     """
@@ -790,12 +805,12 @@ def metric_claims(text: str, module5_input: Mapping[str, Any]) -> list[dict[str,
             stop = local[index + 1][0] if index + 1 < len(local) else b
             for kind, negated in _claims(text[end:stop]):
                 result.append({"key": key, "kind": kind, "negated": negated, "sentence": sentence.strip()})
-        # A claim before the first mention of a sentence: "正常的 LVEF" is not bound (no guess).
+        # A claim before the first mention in a sentence ("正常的 LVEF") stays unbound. The check does not guess.
     return result
 
 
 def check_status_unchanged(text: str, module5_input: Mapping[str, Any]) -> dict[str, Any]:
-    """The text must not say a high or low metric is normal, or the reverse (the status comes from module 4)."""
+    """Checks that the text does not say a high or low metric is normal, or the reverse. The status comes from module 4."""
     status = {
         item["key"]: item.get("status")
         for item in module5_input.get("metrics") or []
@@ -814,7 +829,7 @@ def check_status_unchanged(text: str, module5_input: Mapping[str, Any]) -> dict[
     }
 
 
-# Subject of each system abnormal finding. A normal claim about this subject contradicts the finding.
+# Lists the subject of each system abnormal finding. A normal claim about it contradicts the finding.
 _FINDING_SUBJECT = {
     "LV_DILATION": r"(?:左心室|左室)(?:容積|大小|腔)",
     "LV_SYS_DYSFUNCTION": r"(?:左心室|左室)(?:的)?(?:收縮)?功能",
@@ -823,9 +838,8 @@ _FINDING_SUBJECT = {
     "MYO_HYPERTROPHY": r"心肌質量",
     "LOW_CARDIAC_OUTPUT": r"心輸出量",
 }
-# Old names (心肌梗塞後) and new names with the code (心肌梗塞（MINF）) are both accepted.
 _CANDIDATE_NAMES = CANDIDATE_NAMES
-# The name may end with the code in brackets: 研究候選為「心肌梗塞（MINF）」.
+# The name may end with the code in brackets, for example 研究候選為「心肌梗塞（MINF）」.
 _CANDIDATE_CLAUSE_RE = re.compile(r"研究候選[為是:：\s]*[^，,。\n；;（(]{1,24}(?:[（(][A-Za-z]{2,4}[）)])?")
 
 
@@ -841,25 +855,26 @@ def _candidate_codes(clause: str) -> set[str]:
     return codes
 
 
-# Lines of the system conclusion that name findings or QC states, not metric verdicts (team answer 2026-12-04).
+# Lines of the system conclusion that name findings or QC states, not metric verdicts.
 # Part 2 of the rule checks the findings. The metric status rule checks every metric against its own status.
 _NON_METRIC_LINE_RE = re.compile(r"^\s*(?:系統標記之異常發現|異常發現|分割品質檢查|疾病分類|候選排序|檢查適應症)")
 
 
 def conclusion_metric_lines(conclusion: str) -> str:
-    """Return the lines of the system conclusion that can give a metric direction.
+    """Returns the lines of the system conclusion that can give a metric direction.
 
-    "系統標記之異常發現：…心輸出量偏低。" names a finding (it can come from LVCI only), and
-    "分割品質檢查未通過（右心室收縮末期容積大於或等於…）" names a QC reason. Neither is a verdict on one metric.
+    "系統標記之異常發現：…心輸出量偏低。" names a finding. It can come from LVCI only.
+    "分割品質檢查未通過（右心室收縮末期容積大於或等於…）" names a QC reason.
+    Neither is a verdict on one metric.
     """
     return "\n".join(line for line in conclusion.splitlines() if not _NON_METRIC_LINE_RE.match(line))
 
 
 def check_contradiction(text: str, module5_input: Mapping[str, Any]) -> dict[str, Any]:
-    """The text must not contradict system_conclusion: metric direction, abnormal findings, research candidate."""
+    """Checks that the text does not contradict system_conclusion: metric direction, abnormal findings, research candidate."""
     hits: list[str] = []
 
-    # 1. Metric direction written in the system conclusion.
+    # 1. Checks the metric direction written in the system conclusion.
     conclusion = module5_input.get("system_conclusion")
     sys_kind: dict[str, str] = {}
     if isinstance(conclusion, str):
@@ -870,7 +885,7 @@ def check_contradiction(text: str, module5_input: Mapping[str, Any]) -> dict[str
         if claim["key"] in sys_kind and _conflicts(sys_kind[claim["key"]], claim["kind"], claim["negated"]):
             hits.append(f"{claim['key']} 方向與系統摘要相反")
 
-    # 2. A normal claim about the subject of a flagged abnormal finding (a condition does not excuse it).
+    # 2. Checks a normal claim about the subject of a flagged abnormal finding. A condition does not excuse it.
     flagged = [
         item.get("code")
         for item in module5_input.get("abnormal_findings") or []
@@ -891,7 +906,7 @@ def check_contradiction(text: str, module5_input: Mapping[str, Any]) -> dict[str
             if match and any(k == "normal" and not neg for k, neg in _claims(sentence[match.end() :])):
                 hits.append(f"{code} 被寫成正常")
 
-    # 3. The research candidate must be one of the candidates of the system.
+    # 3. Checks that the research candidate is one of the candidates of the system.
     candidate = module5_input.get("research_candidate")
     allowed: set[str] = set()
     if isinstance(candidate, Mapping):
@@ -924,14 +939,14 @@ _WALL_RE = re.compile(r"壁厚|厚度|室壁|心肌壁|wall thickness|thickness"
 _VERDICT_RE = re.compile(
     r"肥厚(?![型性])|變薄|變厚|增厚(?!率)|偏薄|過薄|薄|異常|thicken\w*|thinn\w*|hypertroph\w*", re.IGNORECASE
 )
-# These words are a verdict about the wall even without the word 壁厚.
+# These words give a verdict about the wall even without the word 壁厚.
 _STRONG_VERDICT_RE = re.compile(r"變薄|變厚|偏薄|過薄|心肌肥厚|室壁肥厚|左心室肥厚|左室肥厚")
 _HCM_RE = re.compile(r"肥厚[型性]心肌病變?|HCM|hypertrophic cardiomyopathy", re.IGNORECASE)
 _NO_VERDICT_RE = re.compile(r"未作|不作|不判定|未判定|無判定|不做|沒有判定|未評估|不評估|不可|不得|無法")
 
 
 def check_wall_verdict(text: str) -> dict[str, Any]:
-    """No verdict word (肥厚, 變薄 ...) about wall thickness and no hypertrophic cardiomyopathy from it."""
+    """Checks for no verdict word (肥厚, 變薄 ...) about wall thickness and no hypertrophic cardiomyopathy from it."""
     hits: list[str] = []
     for sentence in _sentences(text):
         for a, b in _clauses(text, sentence):
@@ -968,10 +983,11 @@ _ABSENT_RE = re.compile(r"(?:沒有|缺少|未提供|不包含|未包含|無)[^�
 
 
 def check_out_of_scope(text: str) -> dict[str, Any]:
-    """A clause about LGE, mapping, perfusion, flow, valves, coronary arteries ... must say 未評估.
+    """Checks that a clause about LGE, mapping, perfusion, flow, valves or coronary arteries says 未評估.
 
-    The clause itself or the clause right after it (in the same sentence) must say it, because the spec text
-    reads "纖維化（需要 LGE），本系統未評估此項". A clause that says the data is missing is also fine.
+    The clause itself, or the clause right after it in the same sentence, must say it.
+    The spec text reads "纖維化（需要 LGE），本系統未評估此項".
+    A clause that says the data is missing is also fine.
     """
     hits: list[str] = []
     for sentence in _sentences(text):
@@ -1011,11 +1027,12 @@ def run_checks(
     finish_reason: str | None = None,
     titles: Sequence[str] | None = None,
 ) -> list[dict[str, Any]]:
-    """Run all rules on one generated text and return one result per rule, in the order of RULES.
+    """Runs all rules on one generated text and returns one result per rule, in the order of RULES.
 
-    n_citations is the length of the citation list. passages holds the passage texts in citation order;
-    when given, a number that is not in the input must also be written in the cited passage. titles holds the
-    citation titles in the same order; when given, a year or society name in the text must match them.
+    n_citations is the length of the citation list. passages holds the passage texts in citation order.
+    When passages is given, a number that is not in the input must also be written in the cited passage.
+    titles holds the citation titles in the same order.
+    When titles is given, a year or society name in the text must match them.
     """
     text = text or ""
     diagnosis, fifteen = check_banned(text)
@@ -1039,14 +1056,14 @@ def run_checks(
 
 
 def failed_rules(results: Sequence[Mapping[str, Any]]) -> list[str]:
-    """Return the names of the rules that failed."""
+    """Returns the names of the rules that failed."""
     return [str(r["rule"]) for r in results if not r.get("ok")]
 
 
 def retry_feedback(results: Sequence[Mapping[str, Any]]) -> str:
-    """Return the text for the retry prompt: the failed rules, with the numbers or phrases to fix.
+    """Returns the text for the retry prompt: the failed rules, with the numbers or phrases to fix.
 
-    The detail of the date rule and of the format rule is not copied: a date must never enter a prompt.
+    The detail of the date rule and of the format rule is not copied. A date never enters a prompt.
     """
     lines: list[str] = []
     for result in results:

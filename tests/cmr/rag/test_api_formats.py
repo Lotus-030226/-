@@ -1,4 +1,4 @@
-"""OpenAI format and Claude (Anthropic messages) format clients against fake local HTTP servers."""
+"""Tests the OpenAI format and Claude (Anthropic messages) format clients against fake local HTTP servers."""
 from __future__ import annotations
 
 import json
@@ -37,7 +37,7 @@ def _prompt():
 
 
 class _Server:
-    """A fake HTTP server on 127.0.0.1. It records each request and answers with handler(method, path, query)."""
+    """Runs a fake HTTP server on 127.0.0.1. It records each request and answers with handler(method, path, query)."""
 
     def __init__(self, answer: Callable[[str, str, dict[str, list[str]], dict[str, Any] | None], tuple[int, Any]]):
         self.requests: list[dict[str, Any]] = []
@@ -115,7 +115,7 @@ def test_openai_format_request_shape():
 
 def test_claude_format_request_shape_and_model_pages():
     with _Server(_anthropic_answer) as srv:
-        client = AnthropicClient(base_url=srv.url, api_key=KEY, max_retries=0)  # /v1 is added
+        client = AnthropicClient(base_url=srv.url, api_key=KEY, max_retries=0)  # the client adds /v1
         res = client.generate(_prompt(), model="c-1", max_tokens=128)
         assert res.text == "OK"  # the thinking block is not part of the answer
         assert res.finish_reason == "end_turn" and res.total_tokens == 23 and res.provider == "anthropic"

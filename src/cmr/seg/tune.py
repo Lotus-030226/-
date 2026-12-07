@@ -37,7 +37,7 @@ def tune_unet(
     tracking_uri: str | None = None,
     local_root: Path | str | None = None,
 ) -> dict[str, Any]:
-    """Tune 2D U-Net hyperparameters on validation Dice only (test split is never used)."""
+    """Tunes 2D U-Net hyperparameters on validation Dice only (test split is never used)."""
     validate_safe_name(study_name, "study name")
     track_root = Path(local_root).resolve() if local_root is not None else tracking_root()
 

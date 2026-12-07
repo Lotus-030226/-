@@ -1,4 +1,4 @@
-"""Batch runner and second-scan verifier for cmr deid."""
+"""Runs the batch and the second-scan verification for cmr deid."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -40,7 +40,7 @@ _IGNORED_FILENAMES = frozenset({".DS_Store", "Thumbs.db"})
 
 
 def detect_format(path: Path) -> str:
-    """Classify a file path into a supported de-identification format."""
+    """Classifies a file path into a supported de-identification format."""
     lower_name = path.name.lower()
     if lower_name.endswith(".nii.gz") or lower_name.endswith(".nii"):
         return "nifti"
@@ -61,7 +61,7 @@ def detect_format(path: Path) -> str:
 
 
 def _has_dicom_preamble(path: Path) -> bool:
-    """Return True if path begins with a standard 128-byte preamble and DICM."""
+    """Returns True if path begins with a standard 128-byte preamble and DICM."""
     try:
         with path.open("rb") as handle:
             head = handle.read(132)
@@ -71,7 +71,7 @@ def _has_dicom_preamble(path: Path) -> bool:
 
 
 def _output_extension(path: Path) -> str:
-    """Return the normalized output file extension, preserving .nii.gz."""
+    """Returns the normalized output file extension, preserving .nii.gz."""
     lower_name = path.name.lower()
     if lower_name.endswith(".nii.gz"):
         return ".nii.gz"
@@ -87,7 +87,7 @@ def _is_relative_to(path: Path, parent: Path) -> bool:
 
 
 class DeidUsageError(ValueError):
-    """The command line arguments are not safe. The CLI exits with code 2."""
+    """Signals unsafe command line arguments. The CLI exits with code 2."""
 
     def __init__(self, code: str) -> None:
         super().__init__(code)
@@ -96,7 +96,7 @@ class DeidUsageError(ValueError):
 
 @dataclass(frozen=True)
 class InputEntry:
-    """One input file. A set error means: do not read the file, report it as failed."""
+    """Holds one input file. A set error means: do not read the file; report it as failed."""
 
     path: Path
     source_key: str
@@ -109,7 +109,7 @@ def collect_input_files(
     *,
     exclude_dir: Path | None = None,
 ) -> list[InputEntry]:
-    """Expand files and folder trees into input entries.
+    """Expands files and folder trees into input entries.
 
     Inside a folder tree, symbolic links are not followed. A link to a file gives a
     failed entry ("symlink_skipped"), so that the report shows it.
@@ -121,7 +121,7 @@ def collect_input_files(
     for idx, raw_input in enumerate(input_paths):
         raw_path = Path(raw_input)
         if raw_path.is_symlink():
-            # Do not follow a link given on the command line either.
+            # Refuses a link given on the command line too.
             results.append(InputEntry(raw_path, f"arg:{idx}", None, "symlink_skipped"))
             continue
         target = raw_path.resolve()
@@ -173,11 +173,11 @@ def validate_paths(
     dict_path: Path | None = None,
     require_empty_out: bool = False,
 ) -> None:
-    """Refuse folders that overlap in an unsafe way.
+    """Refuses folders that overlap in an unsafe way.
 
     The output, the private folder, and each input must not contain one another.
-    The dictionary must not be in the output. Raise DeidUsageError with a fixed
-    code; the message holds no path.
+    The dictionary must not be in the output. Raises DeidUsageError with a fixed
+    code. The message holds no path.
     """
 
     def _overlap(a: Path, b: Path) -> bool:
@@ -209,7 +209,7 @@ def _allocate_token_path(
     *,
     dry_run: bool,
 ) -> Path:
-    """Build a collision-free output path using tokens only."""
+    """Builds a collision-free output path using tokens only."""
     parent = out_dir / dir_token if dir_token else out_dir
     candidate = parent / f"{file_token}{ext}"
     if dry_run:
@@ -222,7 +222,7 @@ def _allocate_token_path(
 
 
 def _quarantine_file(out_dir: Path, file_path: Path) -> Path:
-    """Move a file that failed the second scan into out_dir/needs_review/."""
+    """Moves a file that failed the second scan into out_dir/needs_review/."""
     review_dir = out_dir / "needs_review"
     review_dir.mkdir(parents=True, exist_ok=True)
     target = review_dir / file_path.name
@@ -245,7 +245,7 @@ NAME_CHECK_NOTE = (
 
 
 def collect_batch_names(entries: Sequence[InputEntry], name_dict: Sequence[str]) -> list[str]:
-    """First pass over the whole batch: collect names to replace in every file.
+    """Collects names to replace in every file (first pass over the whole batch).
 
     Sources: the dictionary, values after name labels, name columns and keys, and
     the parts of DICOM PatientName. The list stays in memory only.
@@ -276,7 +276,7 @@ def check_file(
     name_dict: Sequence[str] = (),
     keep_age_bucket: bool = False,
 ) -> tuple[str, dict[str, int]]:
-    """Scan one file and return (format, hit_counts)."""
+    """Scans one file and returns (format, hit_counts)."""
     fmt = detect_format(path)
     try:
         if fmt == "dicom":
@@ -305,7 +305,7 @@ def check_file(
 
 
 def _ephemeral_file_id(source_key: str) -> str:
-    """Return a non-reversible short hash for log-safe scan summaries."""
+    """Returns a non-reversible short hash for log-safe scan summaries."""
     return "SCAN_" + hashlib.sha256(source_key.encode("utf-8")).hexdigest()[:12]
 
 
@@ -315,7 +315,7 @@ def check_paths(
     dict_path: Path | None = None,
     keep_age_bucket: bool = False,
 ) -> tuple[int, dict[str, Any]]:
-    """Scan input files or folders and return (exit_code, safe_summary)."""
+    """Scans input files or folders and returns (exit_code, safe_summary)."""
     dict_names = load_name_dict(dict_path)
     entries = collect_input_files(input_paths)
     name_dict = collect_batch_names(entries, dict_names)
@@ -361,7 +361,7 @@ def check_paths(
 
 
 def _error_code_for(fmt: str, exc: Exception) -> str:
-    """Map an exception and file format to a safe fixed error code."""
+    """Maps an exception and file format to a safe fixed error code."""
     if isinstance(exc, json.JSONDecodeError):
         return "invalid_json"
     if isinstance(exc, TokenCollisionError):
@@ -391,10 +391,10 @@ def run_deid(
     assume_clean_pixels: bool = False,
     private_dir: Path | None = None,
 ) -> tuple[int, DeidReport]:
-    """De-identify all files in input_paths, run second scan, and write report.json.
+    """De-identifies all files in input_paths, runs the second scan, and writes report.json.
 
-    Return exit code 0 when all files are clean, 1 when a file failed or needs review
-    after the second scan. Raise DeidUsageError for unsafe folder arguments.
+    Returns exit code 0 when all files are clean. Returns 1 when a file failed or needs
+    review after the second scan. Raises DeidUsageError for unsafe folder arguments.
     """
     resolved_out = Path(out_dir).resolve()
     if private_dir is None:

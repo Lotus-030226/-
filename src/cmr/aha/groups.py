@@ -27,7 +27,7 @@ from cmr.tracking import SafeTracker, collect_environment_tags
 from cmr.viz.figures import plot_group_bullseye_panel
 
 def aha_group_metrics(thickness_stat: str = "mean") -> tuple[tuple[str, str, str], ...]:
-    """Return (column, short name, unit) for the compared AHA metrics with the chosen thickness statistic."""
+    """Returns (column, short name, unit) for the compared AHA metrics with the chosen thickness statistic."""
     ed_col, es_col = thickness_columns(thickness_stat)
     return (
         (ed_col, "ed", "mm"),
@@ -40,7 +40,7 @@ AHA_GROUP_METRICS = aha_group_metrics("mean")
 
 
 def benjamini_hochberg_fdr(p_values: Sequence[float | None]) -> list[float | None]:
-    """Compute Benjamini-Hochberg FDR-adjusted q-values, keeping missing values None."""
+    """Computes Benjamini-Hochberg FDR-adjusted q-values, keeping missing values None."""
     valid = [
         (idx, float(p))
         for idx, p in enumerate(p_values)
@@ -56,7 +56,7 @@ def benjamini_hochberg_fdr(p_values: Sequence[float | None]) -> list[float | Non
     for rank, (_, pval) in enumerate(valid, 1):
         raw_q[rank - 1] = min(1.0, pval * m / rank)
 
-    # Enforce monotonicity from largest rank down to smallest.
+    # Enforces monotonicity from largest rank down to smallest.
     for i in range(m - 2, -1, -1):
         raw_q[i] = min(raw_q[i], raw_q[i + 1])
 
@@ -91,7 +91,7 @@ def summarize_group_aha_rows(
     alpha: float = 0.05,
     thickness_stat: str = "mean",
 ) -> dict[str, Any]:
-    """Run Mann-Whitney U + BH-FDR tests of each class versus NOR across AHA segments 1..16."""
+    """Runs Mann-Whitney U + BH-FDR tests of each class versus NOR across AHA segments 1..16."""
     metrics_def = aha_group_metrics(thickness_stat)
     present_groups = [
         cls for cls in CLASSES if any(r["group"] == cls for r in patient_records)
@@ -100,7 +100,7 @@ def summarize_group_aha_rows(
         cls: sum(1 for r in patient_records if r["group"] == cls) for cls in present_groups
     }
 
-    # Collect per-(group, metric, segment_id) lists of finite values.
+    # Collects per-(group, metric, segment_id) lists of finite values.
     collected: dict[str, dict[str, dict[int, list[float]]]] = {
         cls: {metric: {seg: [] for seg in range(1, 17)} for metric, _, _ in metrics_def}
         for cls in present_groups
@@ -231,7 +231,7 @@ def analyze_aha_groups(
     tracking_uri: str | None = None,
     experiment_name: str = "cmr-group-analysis",
 ) -> dict[str, Any]:
-    """Compute AHA 16-segment group differences vs NOR on an ACDC split (default: training)."""
+    """Computes AHA 16-segment group differences vs NOR on an ACDC split (default: training)."""
     cohorts = discover_patients(acdc_dir, splits=(split,))
     patient_dirs = cohorts.get(split, [])
     if patients is not None:

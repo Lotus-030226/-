@@ -1,6 +1,6 @@
-"""ACDC v2 preprocessing for the 2D U-Net.
+"""Preprocesses ACDC data for the 2D U-Net.
 
-In-plane 1.25 mm cubic resampling, 0.5-99.5 percentile clipping, volume Z-score,
+Steps: in-plane 1.25 mm cubic resampling, 0.5-99.5 percentile clipping, volume Z-score,
 and center crop or pad to 256x256. Slice spacing stays native.
 """
 from __future__ import annotations
@@ -33,7 +33,7 @@ LABELS = (0, 1, 2, 3)
 
 
 def read_groups(training_dir: Path | str) -> dict[str, str]:
-    """Map patient ID to disease group from Info.cfg."""
+    """Maps patient ID to disease group from Info.cfg."""
     base = Path(training_dir)
     groups: dict[str, str] = {}
     for entry in sorted(base.iterdir(), key=lambda p: p.name):
@@ -54,7 +54,7 @@ def split_patients(
     val_fraction: float = 0.2,
     seed: int = 42,
 ) -> tuple[list[str], list[str]]:
-    """Stratified patient-level train/val split by group."""
+    """Splits patients into train and val sets, stratified by group."""
     rng = random.Random(seed)
     train: list[str] = []
     val: list[str] = []
@@ -75,7 +75,7 @@ def resample_in_plane(
     spacing: np.ndarray | tuple[float, float, float],
     target_xy: float = TARGET_SPACING_XY,
 ) -> tuple[np.ndarray, np.ndarray | None]:
-    """Resample x and y axes only. Image uses order=3; label uses order=0."""
+    """Resamples x and y axes only. The image uses order=3. The label uses order=0."""
     spacing_arr = np.asarray(spacing, dtype=float)
     factors = np.array([spacing_arr[0] / target_xy, spacing_arr[1] / target_xy, 1.0])
     new_shape = np.maximum(np.round(np.array(image.shape) * factors), 1)
@@ -90,7 +90,7 @@ def normalize_intensity(
     volume: np.ndarray,
     clip_percentiles: tuple[float, float] = CLIP_PERCENTILES,
 ) -> np.ndarray:
-    """Clip to robust percentiles, then apply volume-level Z-score."""
+    """Clips to robust percentiles, then applies volume-level Z-score."""
     lo, hi = np.percentile(volume, clip_percentiles)
     volume = np.clip(volume, lo, hi)
     return (volume - volume.mean()) / (volume.std() + 1e-8)
@@ -101,7 +101,7 @@ def center_crop_or_pad(
     size: int = TARGET_SIZE,
     pad_value: float | int = 0,
 ) -> np.ndarray:
-    """Crop or pad a 2D array around its center to (size, size)."""
+    """Crops or pad a 2D array around its center to (size, size)."""
     out = np.full((size, size), pad_value, dtype=plane.dtype)
     h, w = plane.shape
     src_y, src_x = max((h - size) // 2, 0), max((w - size) // 2, 0)
@@ -120,7 +120,7 @@ def process_volume(
     target_size: int = TARGET_SIZE,
     clip_percentiles: tuple[float, float] = CLIP_PERCENTILES,
 ) -> list[tuple[np.ndarray, np.ndarray | None]]:
-    """Return a list of (image_slice, label_slice or None) at target_size, target_xy mm."""
+    """Returns a list of (image_slice, label_slice or None) at target_size, target_xy mm."""
     image, label = resample_in_plane(image.astype(np.float32), label, spacing, target_xy=target_xy)
     image = normalize_intensity(image, clip_percentiles=clip_percentiles).astype(np.float32)
     background = float(image.min())
@@ -143,7 +143,7 @@ def process_group(
     target_size: int = TARGET_SIZE,
     clip_percentiles: tuple[float, float] = CLIP_PERCENTILES,
 ) -> tuple[int, int]:
-    """Preprocess all frames for a list of patients and write .pt slice files."""
+    """Preprocesses all frames for a list of patients and writes .pt slice files."""
     base = Path(base_dir)
     dest = Path(out_dir)
     dest.mkdir(parents=True, exist_ok=True)
@@ -185,7 +185,7 @@ def process_group(
 
 
 def _validate_safe_out_dir(out_resolved: Path, acdc_resolved: Path) -> None:
-    """Refuse an output directory that equals or contains project root or acdc_dir."""
+    """Refuses an output directory that equals or contains project root or acdc_dir."""
     project_root = PROJECT_ROOT.resolve()
     if project_root.is_relative_to(out_resolved):
         raise ValueError(
@@ -208,7 +208,7 @@ def preprocess_acdc(
     target_size: int = TARGET_SIZE,
     clip_percentiles: tuple[float, float] | list[float] = CLIP_PERCENTILES,
 ) -> dict[str, object]:
-    """Run v2 preprocessing on ACDC training and testing folders atomically."""
+    """Runs the preprocessing on ACDC training and testing folders atomically."""
     if (
         isinstance(val_fraction, bool)
         or not isinstance(val_fraction, (int, float))

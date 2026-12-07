@@ -1,7 +1,10 @@
-"""LLM HTTP clients with retries, rate limits, and secret redaction.
+"""Provides LLM HTTP clients with retries, rate limits and secret redaction.
 
-Formats: OpenAI chat completions (local oMLX, Ollama, or a custom endpoint), Anthropic messages (Claude format,
-local or custom endpoint), and the Gemini REST API. Every client accepts only a sealed DeidentifiedPrompt.
+Formats:
+- OpenAI chat completions (local oMLX, Ollama or a custom endpoint)
+- Anthropic messages (Claude format, local or custom endpoint)
+- the Gemini REST API
+Every client accepts only a sealed DeidentifiedPrompt.
 """
 from __future__ import annotations
 
@@ -56,7 +59,7 @@ _HEADER_SECRET_PATTERNS = (
 
 
 def _require_httpx() -> Any:
-    """Import httpx on demand so modules load without the rag extra."""
+    """Imports httpx on demand so modules load without the rag extra."""
     try:
         import httpx as httpx_mod
     except ImportError as exc:
@@ -75,7 +78,7 @@ def _redact_arg(value: Any, secrets: Sequence[str]) -> Any:
 
 
 class SecretRedactingFilter(logging.Filter):
-    """Logging filter that strips registered secrets from messages, args, and tracebacks."""
+    """Strips registered secrets from log messages, args and tracebacks."""
 
     def __init__(self, secrets: Sequence[str] = ()) -> None:
         super().__init__()
@@ -90,9 +93,9 @@ class SecretRedactingFilter(logging.Filter):
 
     def filter(self, record: logging.LogRecord) -> bool:
         secrets = self.get_secrets()
-        # Format the final message first. Then mask it and clear the args.
-        # This catches a secret that is split between msg and args,
-        # and keeps numeric %-formatting (for example %.2f) correct.
+        # Formats the final message first. Then masks it and clears the args.
+        # This catches a secret that is split between msg and args.
+        # It also keeps numeric %-formatting (for example %.2f) correct.
         try:
             formatted = record.getMessage()
         except Exception:  # noqa: BLE001 - a bad format must not stop the log
@@ -122,7 +125,7 @@ _REGISTERED_SALTS: set[str] = set()
 
 
 def _configure_rag_loggers() -> None:
-    """Attach the secret redaction filter to cmr.rag, httpx, and httpcore loggers."""
+    """Attaches the secret redaction filter to cmr.rag, httpx, and httpcore loggers."""
     for name in ("cmr.rag", "httpx", "httpcore"):
         target = logging.getLogger(name)
         if _REDACT_FILTER not in target.filters:
@@ -136,19 +139,19 @@ _configure_rag_loggers()
 
 
 def register_log_secret(secret: str | None) -> None:
-    """Register a secret string so RAG and HTTP logs always redact it."""
+    """Registers a secret string so RAG and HTTP logs always redact it."""
     _REDACT_FILTER.register_secret(secret)
 
 
 def register_salt_secret(salt: str | None) -> None:
-    """Register a de-identification salt for both log redaction and pre-send prompt scanning."""
+    """Registers a de-identification salt for both log redaction and pre-send prompt scanning."""
     if salt and len(salt) >= 4:
         _REGISTERED_SALTS.add(salt)
         _REDACT_FILTER.register_secret(salt)
 
 
 def get_registered_salts() -> tuple[str, ...]:
-    """Return all registered de-identification salts plus runtime CMR_RAG_SALT."""
+    """Returns all registered de-identification salts plus runtime CMR_RAG_SALT."""
     salts = set(_REGISTERED_SALTS)
     env_salt = os.environ.get("CMR_RAG_SALT", "").strip()
     if len(env_salt) >= 4:
@@ -157,17 +160,17 @@ def get_registered_salts() -> tuple[str, ...]:
 
 
 def get_registered_secrets() -> tuple[str, ...]:
-    """Return all secret values registered for redaction."""
+    """Returns all secret values registered for redaction."""
     return _REDACT_FILTER.get_secrets()
 
 
 def _secret_variants(secret: str) -> set[str]:
-    """Return the plain and URL-encoded forms of a secret."""
+    """Returns the plain and URL-encoded forms of a secret."""
     return {secret, quote(secret, safe=""), quote_plus(secret, safe="")}
 
 
 def redact_secrets(text: str, secrets: Sequence[str] = ()) -> str:
-    """Remove known secret values, auth headers, URL userinfo, and key query params from text."""
+    """Removes known secret values, auth headers, URL userinfo, and key query params from text."""
     redacted = str(text)
     combined = set(secrets) | set(_REDACT_FILTER.get_secrets())
     variants: set[str] = set()
@@ -187,7 +190,7 @@ def mask_registered_secrets(
     *,
     min_len: int = 8,
 ) -> tuple[str, bool]:
-    """Mask only registered secret values of at least min_len chars without header/URL regexes."""
+    """Masks only registered secret values of at least min_len chars without header/URL regexes."""
     original = str(text)
     combined = set(secrets) | set(_REDACT_FILTER.get_secrets())
     variants: set[str] = set()
@@ -202,7 +205,7 @@ def mask_registered_secrets(
 
 
 def _validate_local_omlx_base_url(base_url: str) -> None:
-    """Accept only loopback http(s) URLs (127.0.0.1, ::1, localhost) for local_omlx arms."""
+    """Accepts only loopback http(s) URLs (127.0.0.1, ::1, localhost) for local_omlx arms."""
     safe_url = redact_secrets(base_url)
     raw = str(base_url).strip()
     try:
@@ -222,12 +225,12 @@ def _validate_local_omlx_base_url(base_url: str) -> None:
 
 
 class LLMClientError(RuntimeError):
-    """Sanitized client error that never exposes API keys or request headers."""
+    """Signals a client error without API keys or request headers."""
 
 
 @dataclass(frozen=True)
 class LLMResponse:
-    """Normalized generation response across cloud and local providers."""
+    """Holds a normalized generation response across cloud and local providers."""
 
     text: str
     model: str
@@ -241,7 +244,7 @@ class LLMResponse:
 
 
 class LLMClient(Protocol):
-    """Unified interface for RAG experiment LLM providers."""
+    """Defines the unified interface for RAG experiment LLM providers."""
 
     provider: str
 
@@ -253,16 +256,16 @@ class LLMClient(Protocol):
         temperature: float = 0.0,
         max_tokens: int = 1024,
     ) -> LLMResponse:
-        """Generate one completion for a sealed DeidentifiedPrompt."""
+        """Generates one completion for a sealed DeidentifiedPrompt."""
         ...
 
     def list_models(self) -> list[str]:
-        """Return available model identifiers from the provider endpoint."""
+        """Returns available model identifiers from the provider endpoint."""
         ...
 
 
 class RateLimiter:
-    """Simple minimum-interval rate limiter with injectable clock and sleeper for tests."""
+    """Limits the request rate with a minimum interval. The clock and sleeper are injectable for tests."""
 
     def __init__(
         self,
@@ -277,7 +280,7 @@ class RateLimiter:
         self._last_call: float | None = None
 
     def wait(self) -> float:
-        """Sleep if needed to respect min_interval_s and return the slept duration."""
+        """Sleeps if needed to respect min_interval_s and return the slept duration."""
         now = self._clock()
         slept = 0.0
         if self.min_interval_s > 0.0 and self._last_call is not None:
@@ -295,7 +298,7 @@ _ENV_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
 
 def provider_secret_env_names(providers_cfg: dict[str, Any] | None) -> tuple[str, ...]:
-    """Return the api_key_env names that the providers config defines."""
+    """Returns the api_key_env names that the providers config defines."""
     names: list[str] = []
     for pcfg in (providers_cfg or {}).values():
         if isinstance(pcfg, dict) and pcfg.get("api_key_env"):
@@ -311,7 +314,7 @@ def load_rag_env(
     use_dotenv: bool = True,
     extra_secret_keys: Sequence[str] = (),
 ) -> dict[str, str]:
-    """Load RAG environment variables from .env (at runtime) and os.environ without logging them.
+    """Loads RAG environment variables from .env (at runtime) and os.environ without logging them.
 
     extra_secret_keys holds custom api_key_env names from the arms config.
     The function registers each loaded key value for log masking.
@@ -354,7 +357,7 @@ def _parse_retry_after(headers: Any) -> float | None:
 
 
 class _BaseHTTPClient:
-    """Shared retry, rate-limiting, and secret-redacting HTTP request logic."""
+    """Provides shared HTTP request logic: retries, rate limiting and secret redaction."""
 
     provider: str = "http"
 
@@ -388,7 +391,7 @@ class _BaseHTTPClient:
         self._client = http_client or httpx_mod.Client(timeout=self.timeout_s, trust_env=bool(trust_env))
 
     def close(self) -> None:
-        """Close the underlying httpx client if owned by this instance."""
+        """Closes the underlying httpx client if owned by this instance."""
         if self._owns_client:
             self._client.close()
 
@@ -405,7 +408,7 @@ class _BaseHTTPClient:
         return registered
 
     def _validate_prompt_before_send(self, prompt: Any) -> DeidentifiedPrompt:
-        """Enforce DeidentifiedPrompt input and scan final prompt text before any send."""
+        """Enforces DeidentifiedPrompt input and scans the final prompt text before any send."""
         if not is_valid_deidentified_prompt(prompt):
             raise ValueError(
                 f"{self.provider} client accepts only a DeidentifiedPrompt created by build_messages; "
@@ -472,9 +475,8 @@ class _BaseHTTPClient:
                     continue
                 raise LLMClientError(f"{self.provider} request failed: {last_error}") from None
             except Exception as exc:  # noqa: BLE001
-                # Catch every other error (HTTPError, InvalidURL, CookieConflict,
-                # StreamError, header encoding errors). The text can hold a secret,
-                # so mask it and drop the original exception chain.
+                # Catches every other error (HTTPError, InvalidURL, CookieConflict, StreamError, header encoding errors).
+                # The text can hold a secret, so the code masks it and drops the original exception chain.
                 masked = redact_secrets(f"{type(exc).__name__}: {exc}", secrets)
                 raise LLMClientError(f"{self.provider} request failed: {masked}") from None
 
@@ -513,7 +515,7 @@ class _BaseHTTPClient:
 
 
 class OpenAICompatClient(_BaseHTTPClient):
-    """OpenAI-compatible chat completions client for local oMLX servers."""
+    """Calls the OpenAI-compatible chat completions API of a local oMLX server."""
 
     provider = "omlx"
 
@@ -533,7 +535,7 @@ class OpenAICompatClient(_BaseHTTPClient):
         trust_env: bool = False,
     ) -> None:
         self.chat_template_kwargs = dict(chat_template_kwargs) if chat_template_kwargs else None
-        # trust_env=False: a shell HTTP_PROXY must never route local oMLX traffic (prompt and key) off the machine.
+        # trust_env=False keeps a shell HTTP_PROXY from routing local oMLX traffic (prompt and key) off the machine.
         super().__init__(
             base_url=base_url,
             api_key=api_key,
@@ -610,7 +612,7 @@ class OpenAICompatClient(_BaseHTTPClient):
 
 
 class OpenAIFormatClient(OpenAICompatClient):
-    """OpenAI chat completions format for a custom endpoint (POST /v1/chat/completions, Bearer key).
+    """Calls the OpenAI chat completions API of a custom endpoint (POST /v1/chat/completions, Bearer key).
 
     It sends no chat_template_kwargs, because a strict server refuses unknown fields.
     """
@@ -623,7 +625,7 @@ class OpenAIFormatClient(OpenAICompatClient):
 
 
 def _anthropic_url(base_url: str, path: str) -> str:
-    """Return <base>/v1/<path>. A base URL that already ends in /v1 is used as it is."""
+    """Returns <base>/v1/<path>. A base URL that already ends in /v1 is used as it is."""
     base = base_url.rstrip("/")
     if not base.endswith("/v1"):
         base += "/v1"
@@ -631,10 +633,10 @@ def _anthropic_url(base_url: str, path: str) -> str:
 
 
 class AnthropicClient(_BaseHTTPClient):
-    """Anthropic messages format (Claude format): POST /v1/messages with x-api-key and anthropic-version.
+    """Calls the Anthropic messages API (Claude format): POST /v1/messages with x-api-key and anthropic-version.
 
-    The system prompt is a top-level field and max_tokens is required. send_bearer=True also sends the key as a
-    Bearer header; only loopback servers (oMLX, Ollama) get it, because some local servers check only that header.
+    The system prompt is a top-level field. max_tokens is required.
+    send_bearer=True also sends the key as a Bearer header. Only loopback servers (oMLX, Ollama) get it, because some local servers check only that header.
     """
 
     provider = "anthropic"
@@ -670,7 +672,7 @@ class AnthropicClient(_BaseHTTPClient):
         )
         self.anthropic_version = str(anthropic_version)
         self.send_bearer = bool(send_bearer)
-        # Local thinking models spend the whole token cap on thinking blocks, so a local server gets thinking off.
+        # Local thinking models spend the whole token cap on thinking blocks. A local server gets thinking off.
         self.disable_thinking = bool(disable_thinking)
 
     def _headers(self) -> dict[str, str]:
@@ -732,7 +734,7 @@ class AnthropicClient(_BaseHTTPClient):
         )
 
     def list_models(self) -> list[str]:
-        """Return the model ids of GET /v1/models. Follow has_more for at most 10 pages."""
+        """Returns the model ids of GET /v1/models. Follows has_more for at most 10 pages."""
         out: list[str] = []
         after: str | None = None
         for _ in range(10):
@@ -749,9 +751,9 @@ class AnthropicClient(_BaseHTTPClient):
 
 
 def validate_custom_base_url(base_url: str) -> bool:
-    """Check the base URL of a custom endpoint. Return True for a loopback URL (local), False for a cloud URL.
+    """Checks the base URL of a custom endpoint. Returns True for a loopback URL (local), False for a cloud URL.
 
-    A cloud URL must use https, so the key and the prompt never travel in clear text. Raise ValueError otherwise.
+    A cloud URL must use https, so the key and the prompt never travel in clear text. Raises ValueError otherwise.
     """
     raw = str(base_url or "").strip()
     try:
@@ -771,7 +773,7 @@ def validate_custom_base_url(base_url: str) -> bool:
 
 
 class GeminiClient(_BaseHTTPClient):
-    """Gemini REST API client sending API key via header (never in URLs or logs)."""
+    """Calls the Gemini REST API. It sends the API key in a header, never in URLs or logs."""
 
     provider = "gemini"
 
@@ -849,7 +851,7 @@ class GeminiClient(_BaseHTTPClient):
             first = candidates[0] or {}
             finish_reason = first.get("finishReason")
             parts = ((first.get("content") or {}).get("parts")) or []
-            # Skip reasoning parts (thought: true). They are not part of the answer.
+            # Skips reasoning parts (thought: true). They are not part of the answer.
             text = "".join(
                 str(p.get("text", ""))
                 for p in parts
@@ -902,7 +904,7 @@ def build_client_for_arm(
     use_dotenv: bool = True,
     http_client: httpx.Client | None = None,
 ) -> LLMClient:
-    """Instantiate the configured client for an arm using runtime environment variables."""
+    """Instantiates the configured client for an arm using runtime environment variables."""
     resolved_env = (
         env
         if env is not None
@@ -945,7 +947,7 @@ def build_client_for_arm(
             or "http://127.0.0.1:8000/v1"
         )
         _validate_local_omlx_base_url(base_url)
-        # Local thinking models spend the whole token cap on reasoning text, so thinking is off unless the arm turns it on.
+        # Local thinking models spend the whole token cap on reasoning text. Thinking stays off unless the arm turns it on.
         enable_thinking = bool(arm_cfg.get("enable_thinking", defaults_cfg.get("omlx_enable_thinking", False)))
         return OpenAICompatClient(
             base_url=base_url,
@@ -1001,7 +1003,7 @@ def list_provider_models(
     use_dotenv: bool = True,
     http_client: httpx.Client | None = None,
 ) -> list[str]:
-    """List available model IDs from a configured provider endpoint."""
+    """Lists available model IDs from a configured provider endpoint."""
     arm_stub: dict[str, Any] = {"provider": provider}
     if base_url:
         arm_stub["base_url"] = base_url

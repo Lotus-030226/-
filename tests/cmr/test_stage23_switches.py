@@ -80,7 +80,7 @@ def test_dice_ce_loss_default_regression() -> None:
     analytic_expected = 2.1362938923701836
     assert float(loss_fn(zero_logits, balanced_targets).item()) == pytest.approx(analytic_expected, abs=1e-6)
 
-    # Fixed random batch compared directly against the old formula.
+    # Fixed random batch compared directly against the reference formula.
     torch.manual_seed(1234)
     logits = torch.randn(3, 4, 16, 16)
     targets = torch.randint(0, 4, (3, 16, 16))
@@ -165,7 +165,7 @@ def test_slice_context_3_dataset_checkpoint_predictor_and_errors(tmp_path: Path)
         means = tuple(float(ds3.images[idx, c].mean().item()) for c in range(3))
         assert means == triplet
 
-    # Verify filename fallback works when meta is absent.
+    # Verifies filename fallback works when meta is absent.
     nometa_dir = tmp_path / "nometa"
     nometa_dir.mkdir()
     _save_slice(nometa_dir, "p1_frame01_slice00.pt", 5.0)
@@ -176,7 +176,7 @@ def test_slice_context_3_dataset_checkpoint_predictor_and_errors(tmp_path: Path)
     assert tuple(float(ds_nometa.images[1, c].mean().item()) for c in range(3)) == (5.0, 6.0, 6.0)
     assert tuple(float(ds_nometa.images[2, c].mean().item()) for c in range(3)) == (9.0, 9.0, 9.0)
 
-    # Train 1 epoch with slice_context=3 and verify checkpoint, predictor, and error analysis.
+    # Trains 1 epoch with slice_context=3 and verifies checkpoint, predictor, and error analysis.
     cfg = {
         "seed": 42,
         "model": {"architecture": "unet", "in_channels": 1, "num_classes": 4, "init_features": 4, "target_size": [32, 32], "pixel_mm": 1.25},
@@ -198,7 +198,7 @@ def test_slice_context_3_dataset_checkpoint_predictor_and_errors(tmp_path: Path)
     assert bundle["config"]["in_channels"] == 3
     assert list(loaded.state_dict().keys()) == list(UNet(n_channels=3, n_classes=4, init_features=4).state_dict().keys())
 
-    # Prepare 3-slice inference stack and verify edge replication and UNetPredictor compatibility.
+    # Prepares 3-slice inference stack and verifies edge replication and UNetPredictor compatibility.
     vol = np.zeros((32, 32, 4), dtype=np.float32)
     for z in range(4):
         vol[:, :, z] = float(z + 1) * 10.0 + np.linspace(0.0, 1.0, 32, dtype=np.float32)[:, None]
@@ -219,7 +219,7 @@ def test_slice_context_3_dataset_checkpoint_predictor_and_errors(tmp_path: Path)
     assert np.array_equal(pred_prepared, pred_vol)
     assert set(np.unique(pred_vol)).issubset({0, 1, 2, 3})
 
-    # Verify error analysis handles 3-channel checkpoints using the center channel.
+    # Verifies error analysis handles 3-channel checkpoints using the center channel.
     err_out = tmp_path / "errors"
     summary = run_error_analysis(ckpt_path, val_dir, err_out, top=2, device="cpu", batch_size=2)
     assert summary["n_slices"] == 3
@@ -244,7 +244,7 @@ def test_translate_frac_shifts_within_range() -> None:
     assert torch.isfinite(aug_img).all()
     assert not torch.equal(aug_img, images)
 
-    # Check centroid shift stays within translate_frac * (size / 2) plus grid rounding tolerance.
+    # Checks centroid shift stays within translate_frac * (size / 2) plus grid rounding tolerance.
     max_shift_px = translate_frac * (size / 2.0) + 1.0
     ys = torch.arange(size, dtype=torch.float32)
     xs = torch.arange(size, dtype=torch.float32)

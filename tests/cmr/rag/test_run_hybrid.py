@@ -1,4 +1,4 @@
-"""Offline tests: run_arm retrieval switch (v1 unchanged, hybrid records trace, no overwrite)."""
+"""Tests the run_arm retrieval switch offline (v1 unchanged, hybrid records trace, no overwrite)."""
 from __future__ import annotations
 
 import json
@@ -112,12 +112,12 @@ def test_hybrid_records_trace_and_uses_separate_folder(setup) -> None:
     assert res["retrieval"] == "hybrid"
     assert out.parent.name == "runs_hybrid"
     assert out.parent == hybrid_out_dir(setup[2]).resolve()
-    assert Path(v1["output_path"]).read_bytes() == v1_bytes  # old results untouched
+    assert Path(v1["output_path"]).read_bytes() == v1_bytes  # v1 results stay untouched
     row = _rows(out)[0]
     assert "query" not in row and row["retrieval"] == "hybrid"
     assert len(row["queries"]) >= 2 and all({"text", "tag"} <= set(q) for q in row["queries"])
     assert row["retrieval_trace"]["passage_ids"] == row["retrieved_passage_ids"]
-    assert 0 < len(row["retrieved_passage_ids"]) <= 3  # top_k from arms defaults
+    assert 0 < len(row["retrieved_passage_ids"]) <= 3  # top_k from the arms defaults
     assert "acs_1" not in row["retrieved_passage_ids"]  # excluded document
 
 
@@ -125,7 +125,7 @@ def test_hybrid_from_arm_config_non_rag_and_bad_value(setup) -> None:
     arms = json.loads(json.dumps(ARMS))
     arms["arms"]["R"]["retrieval"] = "hybrid"
     assert Path(_run(setup, arms=arms)["output_path"]).parent.name == "runs_hybrid"
-    plain = _run(setup, arm="N", retrieval="hybrid")  # no RAG: flag has no effect
+    plain = _run(setup, arm="N", retrieval="hybrid")  # without RAG the flag has no effect
     assert "retrieval" not in plain
     assert Path(plain["output_path"]).parent.name == "runs"
     with pytest.raises(ValueError, match="retrieval"):

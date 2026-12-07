@@ -1,4 +1,4 @@
-"""Tests for candidate-aware retrieval (offline: HashingEmbedder, no model, no network)."""
+"""Tests candidate-aware retrieval (offline: HashingEmbedder, no model, no network)."""
 from __future__ import annotations
 
 import importlib.util
@@ -150,10 +150,10 @@ def test_bm25_known_value() -> None:
 
 def test_rrf_order_and_scores() -> None:
     fused = rrf_fuse([["a", "b", "c"], ["b", "a", "d"]], rrf_k=60)
-    assert [pid for pid, _ in fused][:2] == ["a", "b"]  # tie a/b broken by id
+    assert [pid for pid, _ in fused][:2] == ["a", "b"]  # id breaks the tie of a and b
     assert fused[0][1] == pytest.approx(1 / 61 + 1 / 62)
     assert {pid for pid, _ in fused} == {"a", "b", "c", "d"}
-    assert fused[2][0] == "c"  # c and d tie; id order
+    assert fused[2][0] == "c"  # c and d tie, so id order decides
 
 
 def test_rrf_weights_change_order() -> None:
@@ -231,7 +231,7 @@ def test_top2_candidates_and_findings_and_small_margin_pair() -> None:
     queries = build_queries(_case(), cfg)
     tags = [t for _, t in queries]
     assert any(t == "cand1:DCM" for t in tags) and any(t == "cand2:MINF" for t in tags)
-    assert not any("HCM" in t for t in tags)  # third rank is ignored
+    assert not any("HCM" in t for t in tags)  # the third rank is ignored
     assert "finding:lv_ef_low" in tags and "finding:lv_dilated" in tags and "finding:lv_mass_high" in tags
     assert "finding:rv_dilated" not in tags
     pair = [q for q, t in queries if t.startswith("pair:")]
@@ -359,7 +359,7 @@ def test_rerank_falls_back_when_unavailable(index: VectorIndex, monkeypatch: pyt
     from cmr.rag import retrieve as r
 
     monkeypatch.setattr(r, "_RERANKER_CACHE", {})
-    monkeypatch.setitem(__import__("sys").modules, "sentence_transformers", None)  # import raises
+    monkeypatch.setitem(__import__("sys").modules, "sentence_transformers", None)  # the import raises
     cfg = RetrievalConfig.from_yaml().with_changes(rerank=True)
     with caplog.at_level("WARNING", logger="cmr.rag"):
         passages, trace = retrieve_for_case(_case(), index, cfg)
@@ -381,7 +381,7 @@ def test_old_retrieval_path_unchanged(index: VectorIndex) -> None:
     res = index.query(build_query_from_case(_case()), top_k=4)
     assert len(res) == 4 and res[0].score >= res[-1].score
     assert set(res[0].to_dict()) == {"passage_id", "doc_id", "source_file", "page", "heading", "text", "score"}
-    # Dense-only single query through the new path keeps the cosine order and scores.
+    # A dense-only single query keeps the cosine order and scores.
     cfg = RetrievalConfig(exclude_docs=[], drop_abbreviation_passages=False, hybrid_bm25=False)
     new = retrieve_query("dilated cardiomyopathy", index, cfg, top_k=4)
     old = index.query("dilated cardiomyopathy", top_k=4)

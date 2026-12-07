@@ -1,4 +1,4 @@
-"""Module 5 retrieval: hybrid (default) and dense modes, query building, blocked keys, failure rule. Offline."""
+"""Tests module 5 retrieval: hybrid (default) and dense modes, query building, blocked keys, failure rule. Offline."""
 from __future__ import annotations
 
 from copy import deepcopy
@@ -99,7 +99,7 @@ def test_hybrid_trace_and_top4(fixture_input, index_dir):
     assert trace["mode"] == "hybrid" and trace["tags"][0] == "team"
     assert any(t.startswith("cand1:DCM") for t in trace["tags"]) and "finding:lv_ef_low" in trace["tags"]
     assert trace["passage_ids"] and len(passages) + dropped == len(trace["passage_ids"]) <= 4
-    # the excluded guideline documents never come back in hybrid mode
+    # hybrid mode never returns the excluded guideline documents
     assert not [p for p in passages if p.doc_id in ("acs_2023_esc", "ph_2022_esc_ers", "udmi4_mi_2018")]
     assert "retrieval_query" not in json.dumps(trace)
 

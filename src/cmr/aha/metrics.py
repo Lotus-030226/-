@@ -60,7 +60,7 @@ def aggregate_phase(
     references: list[SliceReference],
     min_samples: int = 3,
 ) -> dict[int, dict[str, Any] | None]:
-    """Compute slice-level thickness stats, then aggregate by physical slice-interval weight."""
+    """Computes slice-level thickness stats, then aggregates by physical slice-interval weight."""
     weights = _slice_weights(references)
     result: dict[int, dict[str, Any] | None] = {}
 
@@ -114,7 +114,7 @@ THICKNESS_STATS = ("mean", "median")
 
 
 def thickness_stat_from_config(config: dict | None) -> str:
-    """Return the regional thickness statistic ("mean" or "median") set in config.aha.thickness_stat."""
+    """Returns the regional thickness statistic ("mean" or "median") set in config.aha.thickness_stat."""
     stat = str(((config or {}).get("aha") or {}).get("thickness_stat", "mean")).lower()
     if stat not in THICKNESS_STATS:
         raise ValueError(f"aha.thickness_stat must be one of {THICKNESS_STATS}, got {stat!r}")
@@ -122,7 +122,7 @@ def thickness_stat_from_config(config: dict | None) -> str:
 
 
 def thickness_columns(stat: str = "mean") -> tuple[str, str]:
-    """Return the ED and ES thickness column names for a statistic."""
+    """Returns the ED and ES thickness column names for a statistic."""
     if stat not in THICKNESS_STATS:
         raise ValueError(f"thickness statistic must be one of {THICKNESS_STATS}, got {stat!r}")
     return f"thickness_ED_{stat}_mm", f"thickness_ES_{stat}_mm"
@@ -132,7 +132,7 @@ def compute_wall_thickening_pct(
     ed_thickness_mm: float | None,
     es_thickness_mm: float | None,
 ) -> float | None:
-    """Compute systolic LV wall thickening WT (%) = (ES - ED) / ED * 100 (not strain)."""
+    """Computes systolic LV wall thickening WT (%) = (ES - ED) / ED * 100 (not strain)."""
     if ed_thickness_mm is None or es_thickness_mm is None:
         return None
     ed = float(ed_thickness_mm)
@@ -149,7 +149,7 @@ def combine_metrics(
     *,
     source: str = "prediction",
 ) -> list[dict[str, Any]]:
-    """Combine ED and ES regional metrics into 17 AHA rows (segment 17 stays unavailable)."""
+    """Combines ED and ES regional metrics into 17 AHA rows (segment 17 stays unavailable)."""
     rows: list[dict[str, Any]] = []
     for segment_id in range(1, 18):
         ed_val = ed.get(segment_id)

@@ -1,7 +1,7 @@
-"""Names of the 18 module 4 metric keys, as the metrics labels write them (spec section 3)."""
+"""Lists the names of the 18 module 4 metric keys, as the metrics labels write them (spec section 3)."""
 from __future__ import annotations
 
-# key -> (Chinese name used in the metrics labels, abbreviation, extra spellings the model may use)
+# key -> (Chinese name in the metrics labels, abbreviation, extra spellings the model may use)
 METRIC_NAMES: dict[str, tuple[str, str, tuple[str, ...]]] = {
     "lv_edv": ("左心室舒張末期容積", "LVEDV", ()),
     "lv_edvi": ("LVEDV 指數", "LVEDVI", ("左心室舒張末期容積指數",)),
@@ -24,7 +24,7 @@ METRIC_NAMES: dict[str, tuple[str, str, tuple[str, ...]]] = {
 }
 
 
-# Unit of each metric key (spec section 3). Used to bind a number to the metric next to it.
+# Lists the unit of each metric key (spec section 3). The check uses it to bind a number to the metric next to it.
 METRIC_UNITS: dict[str, str] = {
     "lv_edv": "mL", "lv_esv": "mL", "lv_sv": "mL", "rv_edv": "mL", "rv_esv": "mL", "rv_sv": "mL",
     "lv_edvi": "mL/m²", "lv_esvi": "mL/m²", "lv_svi": "mL/m²", "rv_edvi": "mL/m²", "rv_esvi": "mL/m²",
@@ -46,10 +46,10 @@ _EN_NAMES: dict[str, tuple[str, ...]] = {
 
 
 def metric_names(key: str, label: str | None = None) -> tuple[str, ...]:
-    """Return every spelling that counts as a mention of the metric key.
+    """Returns every spelling that counts as a mention of the metric key.
 
-    Chinese long forms, abbreviations, short forms (左室, 右室) and English names are all included.
-    An unknown key falls back to the key itself plus the label of the input, when given.
+    The result holds Chinese long forms, abbreviations, short forms (左室, 右室) and English names.
+    An unknown key falls back to the key itself plus the input label, when given.
     """
     entry = METRIC_NAMES.get(key)
     if entry is None:
@@ -65,7 +65,7 @@ def metric_names(key: str, label: str | None = None) -> tuple[str, ...]:
     return tuple(dict.fromkeys(names))
 
 
-# Names of the research candidates (spec section 3, revision 5). The new name carries the English code.
+# Names of the research candidates (spec section 3, revision 5). Each name carries the English code.
 CANDIDATE_ZH: dict[str, str] = {
     "NOR": "正常（NOR）",
     "MINF": "心肌梗塞（MINF）",
@@ -73,7 +73,7 @@ CANDIDATE_ZH: dict[str, str] = {
     "HCM": "肥厚型心肌病變（HCM）",
     "RV": "右心室異常（RV）",
 }
-# Names before revision 5. The module accepts them too.
+# The module also accepts these names.
 LEGACY_CANDIDATE_ZH: dict[str, str] = {
     "NOR": "正常",
     "MINF": "心肌梗塞後",
@@ -81,7 +81,7 @@ LEGACY_CANDIDATE_ZH: dict[str, str] = {
     "HCM": "肥厚型心肌病變",
     "RV": "右心室異常",
 }
-# Every spelling that names a candidate in a text: new name, old name, short forms and the code.
+# Lists every spelling that names a candidate in a text: full name, plain name, short forms and the code.
 CANDIDATE_NAMES: dict[str, tuple[str, ...]] = {
     "NOR": ("正常（NOR）", "正常", "NOR"),
     "MINF": ("心肌梗塞（MINF）", "心肌梗塞後", "心肌梗塞", "MINF"),

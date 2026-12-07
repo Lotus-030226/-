@@ -1,4 +1,4 @@
-"""Generic Optuna hyperparameter tuning runner with pruning and nested MLflow runs."""
+"""Tunes hyperparameters with Optuna, with pruning and nested MLflow runs."""
 from __future__ import annotations
 
 from copy import deepcopy
@@ -15,7 +15,7 @@ from .store import resolve_local_root, sqlite_uri_for_path
 
 
 class TrialReporter:
-    """Report intermediate validation metrics to Optuna and trigger pruning."""
+    """Reports intermediate validation metrics to Optuna and triggers pruning."""
 
     def __init__(self, trial: Any) -> None:
         self.trial = trial
@@ -23,7 +23,7 @@ class TrialReporter:
         self.prune_checks: int = 0
 
     def report(self, value: float, step: int) -> None:
-        """Report objective value at step and raise TrialPruned when pruned."""
+        """Reports objective value at step and raises TrialPruned when pruned."""
         import optuna
 
         if value is None or not math.isfinite(float(value)):
@@ -38,7 +38,7 @@ class TrialReporter:
 
 
 def sample_from_space(trial: Any, search_space: dict[str, dict[str, Any]]) -> dict[str, Any]:
-    """Sample hyperparameters from a YAML-defined search space dict."""
+    """Samples hyperparameters from a YAML-defined search space dict."""
     sampled: dict[str, Any] = {}
     for name, spec in search_space.items():
         ptype = str(spec.get("type", "")).lower()
@@ -84,7 +84,7 @@ def apply_params_to_config(
     *,
     search_space: dict[str, dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """Apply sampled parameters onto a deep copy of base_config."""
+    """Applies sampled parameters onto a deep copy of base_config."""
     merged = deepcopy(base_config)
     for name, value in params.items():
         target = name
@@ -153,10 +153,10 @@ def run_optuna_study(
     log_system_metrics: bool = True,
     system_metrics_interval: float = 5.0,
 ) -> dict[str, Any]:
-    """Run or resume an Optuna study with pruning and nested MLflow runs.
+    """Runs or resumes an Optuna study with pruning and nested MLflow runs.
 
     objective_fn(trial_number, sampled_params, reporter, child_tracker) returns a
-    metric dict containing objective_metric. Only validation metrics should be used.
+    metric dict with objective_metric. Use validation metrics only.
     """
     import optuna
 

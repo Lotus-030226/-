@@ -1,4 +1,4 @@
-"""Tests for text, CSV, TSV, and JSON de-identification."""
+"""Tests text, CSV, TSV, and JSON de-identification."""
 from __future__ import annotations
 
 import csv
@@ -20,7 +20,7 @@ from cmr.deid.tokens import TokenStore
 
 
 def test_text_patterns_labels_and_dict(tmp_path: Path) -> None:
-    """Replace Taiwan ID, phones, email, URL, IP, dates, MRN, labels, and dict names."""
+    """Replaces Taiwan ID, phones, email, URL, IP, dates, MRN, labels, and dict names."""
     store = TokenStore(private_dir=tmp_path / "priv")
     src = tmp_path / "note.txt"
     dst = tmp_path / "out.txt"
@@ -51,7 +51,7 @@ def test_text_patterns_labels_and_dict(tmp_path: Path) -> None:
     assert counts["url"] == 1
     assert counts["ip"] == 1
     assert counts["date"] == 4
-    # Two MRN mentions plus the digit run inside the bad-checksum id.
+    # Counts two MRN mentions plus the digit run inside the bad-checksum id.
     assert counts["mrn"] == 3
     assert counts["name"] >= 4
 
@@ -76,20 +76,20 @@ def test_text_patterns_labels_and_dict(tmp_path: Path) -> None:
     ):
         assert secret not in out_text
 
-    # Decimals are not treated as medical record numbers.
+    # Checks that decimals are not medical record numbers.
     assert "58.123456" in out_text
     assert "0.987654" in out_text
 
-    # Same value produces the same token in every occurrence.
+    # Checks that the same value gives the same token in every occurrence.
     mrn_tok = store.tokenize("88776655", "id")
     assert out_text.count(mrn_tok) == 2
 
-    # Second scan finds zero remaining hits.
+    # Checks that the second scan finds zero remaining hits.
     assert check_text_file(dst, name_dict=["DictPerson", "Jane Sample"]) == {}
 
 
 def test_csv_keeps_shape_and_scrubs_cells(tmp_path: Path) -> None:
-    """Keep CSV row and column counts while replacing personal cells."""
+    """Keeps CSV row and column counts while replacing personal cells."""
     store = TokenStore(private_dir=tmp_path / "priv")
     src = tmp_path / "cohort.csv"
     dst = tmp_path / "out.csv"
@@ -115,7 +115,7 @@ def test_csv_keeps_shape_and_scrubs_cells(tmp_path: Path) -> None:
 
 
 def test_json_scrubs_values_and_personal_keys(tmp_path: Path) -> None:
-    """Scrub JSON string values and values stored under personal-field keys."""
+    """Scrubs JSON string values and values stored under personal-field keys."""
     store = TokenStore(private_dir=tmp_path / "priv")
     src = tmp_path / "case.json"
     dst = tmp_path / "out.json"
@@ -139,7 +139,7 @@ def test_json_scrubs_values_and_personal_keys(tmp_path: Path) -> None:
 
 
 def test_bom_csv_header_is_recognized(tmp_path: Path) -> None:
-    """Review item 7: a UTF-8 BOM before the header does not hide the name column."""
+    """Checks that a UTF-8 BOM before the header does not hide the name column."""
     store = TokenStore(private_dir=tmp_path / "priv")
     src = tmp_path / "bom.csv"
     dst = tmp_path / "out.csv"
@@ -154,7 +154,7 @@ def test_bom_csv_header_is_recognized(tmp_path: Path) -> None:
 
 
 def test_bom_json_and_text_are_read(tmp_path: Path) -> None:
-    """Review item 7: BOM JSON and BOM text files are read, not failed."""
+    """Checks that BOM JSON and BOM text files are read, not failed."""
     store = TokenStore(private_dir=tmp_path / "priv")
     src_json = tmp_path / "bom.json"
     src_json.write_bytes(json.dumps({"name": "Bom Json"}).encode("utf-8-sig"))
@@ -187,7 +187,7 @@ def test_bom_json_and_text_are_read(tmp_path: Path) -> None:
     ],
 )
 def test_review_patterns_are_replaced_and_detected(tmp_path: Path, text: str, secret: str) -> None:
-    """Review items 8, 9, 10: MRN before a full stop, date forms, short labelled ids."""
+    """Checks that the scrub replaces an MRN before a full stop, date forms, and short labelled ids."""
     store = TokenStore(private_dir=tmp_path / "priv")
     src = tmp_path / "in.txt"
     dst = tmp_path / "out.txt"
@@ -200,7 +200,7 @@ def test_review_patterns_are_replaced_and_detected(tmp_path: Path, text: str, se
 
 
 def test_decimals_and_invalid_compact_dates_stay(tmp_path: Path) -> None:
-    """Decimals and digit runs that are no date stay as they are."""
+    """Checks that decimals and digit runs that are no date stay as they are."""
     store = TokenStore(private_dir=tmp_path / "priv")
     src = tmp_path / "in.txt"
     dst = tmp_path / "out.txt"
@@ -211,7 +211,7 @@ def test_decimals_and_invalid_compact_dates_stay(tmp_path: Path) -> None:
 
 
 def test_json_personal_key_with_list_value(tmp_path: Path) -> None:
-    """Review item 14: every string in a list under a personal key gets a token."""
+    """Checks that every string in a list under a personal key gets a token."""
     store = TokenStore(private_dir=tmp_path / "priv")
     src = tmp_path / "list.json"
     dst = tmp_path / "out.json"
@@ -229,7 +229,7 @@ def test_json_personal_key_with_list_value(tmp_path: Path) -> None:
 
 
 def test_name_inside_email_and_url_does_not_hide_them(tmp_path: Path) -> None:
-    """Review 2: a dictionary name inside an e-mail or URL does not save the domain."""
+    """Checks that a dictionary name inside an e-mail or URL does not save the domain."""
     store = TokenStore(private_dir=tmp_path / "priv")
     src = tmp_path / "in.txt"
     dst = tmp_path / "out.txt"
@@ -252,14 +252,14 @@ def test_name_inside_email_and_url_does_not_hide_them(tmp_path: Path) -> None:
     ],
 )
 def test_check_reports_text_next_to_a_token(text: str, key: str) -> None:
-    """Review 2: a token inside a longer match does not hide the rest of the match."""
+    """Checks that a token inside a longer match does not hide the rest of the match."""
     from cmr.deid.text import check_string
 
     assert check_string(text).get(key, 0) >= 1
 
 
 def test_fullwidth_punctuation_ends_a_label_value(tmp_path: Path) -> None:
-    """Review 2: "姓名：王小明，電話：..." finds the name, also later in the text."""
+    """Checks that "姓名：王小明，電話：..." finds the name, also later in the text."""
     store = TokenStore(private_dir=tmp_path / "priv")
     src = tmp_path / "in.txt"
     dst = tmp_path / "out.txt"
@@ -273,7 +273,7 @@ def test_fullwidth_punctuation_ends_a_label_value(tmp_path: Path) -> None:
 
 
 def test_lowercase_taiwan_id_cell_gets_the_same_token(tmp_path: Path) -> None:
-    """Review 2 suggestion: a lower-case id in a CSV cell gives the text token."""
+    """Checks that a lower-case id in a CSV cell gives the text token."""
     store = TokenStore(private_dir=tmp_path / "priv")
     src = tmp_path / "in.csv"
     dst = tmp_path / "out.csv"
@@ -283,7 +283,6 @@ def test_lowercase_taiwan_id_cell_gets_the_same_token(tmp_path: Path) -> None:
     assert rows[1][0] == store.tokenize("A123456789", "taiwan_id")
 
 
-# Round 3 review regressions.
 
 
 @pytest.mark.parametrize(
@@ -301,7 +300,7 @@ def test_lowercase_taiwan_id_cell_gets_the_same_token(tmp_path: Path) -> None:
 def test_label_value_stops_at_next_label_and_later_mentions_go(
     tmp_path: Path, line: str, name: str
 ) -> None:
-    """Review 3: the next label ends the name, so later mentions of the name also go."""
+    """Checks that the next label ends the name, so later mentions of the name also go."""
     store = TokenStore(private_dir=tmp_path / "priv")
     src = tmp_path / "in.txt"
     dst = tmp_path / "out.txt"
@@ -314,7 +313,7 @@ def test_label_value_stops_at_next_label_and_later_mentions_go(
 
 
 def test_international_phone_right_after_cjk_text(tmp_path: Path) -> None:
-    """Review 3: "+886-..." right after a Chinese character is replaced and found."""
+    """Checks that "+886-..." right after a Chinese character is replaced and found."""
     from cmr.deid.text import check_string
 
     text = "請撥+886-912-345-678聯絡"
@@ -328,7 +327,6 @@ def test_international_phone_right_after_cjk_text(tmp_path: Path) -> None:
     assert check_text_file(dst) == {}
 
 
-# Round 4 review regressions.
 
 
 @pytest.mark.parametrize(
@@ -341,7 +339,7 @@ def test_international_phone_right_after_cjk_text(tmp_path: Path) -> None:
     ],
 )
 def test_any_next_label_ends_the_name(tmp_path: Path, text: str, name: str) -> None:
-    """Review 4: an unknown next label (性別, 年齡, Age, Sex) also ends the name."""
+    """Checks that an unknown next label (性別, 年齡, Age, Sex) also ends the name."""
     store = TokenStore(private_dir=tmp_path / "priv")
     src = tmp_path / "in.txt"
     dst = tmp_path / "out.txt"
@@ -354,7 +352,7 @@ def test_any_next_label_ends_the_name(tmp_path: Path, text: str, name: str) -> N
 
 
 def test_personal_field_names_that_contain_a_personal_word(tmp_path: Path) -> None:
-    """Review 4: 病患姓名, 患者姓名, pt_name and the labels 病患：/患者： are personal."""
+    """Checks that 病患姓名, 患者姓名, pt_name and the labels 病患：/患者： are personal."""
     from cmr.deid.rules import classify_personal_field
 
     for key in ("病患姓名", "患者姓名", "pt_name", "patient_full_name", "病歷號碼_new", "聯絡手機"):
@@ -390,7 +388,7 @@ def test_personal_field_names_that_contain_a_personal_word(tmp_path: Path) -> No
     ],
 )
 def test_review4_dates_phones_and_labels(tmp_path: Path, text: str, secret: str) -> None:
-    """Review 4: Taiwan year dates, phone variants, address and physician labels."""
+    """Checks that the scrub replaces Taiwan year dates, phone variants, and address and physician labels."""
     store = TokenStore(private_dir=tmp_path / "priv")
     src = tmp_path / "in.txt"
     dst = tmp_path / "out.txt"
@@ -402,7 +400,7 @@ def test_review4_dates_phones_and_labels(tmp_path: Path, text: str, secret: str)
 
 
 def test_markdown_table_rows_and_columns(tmp_path: Path) -> None:
-    """Review 4 suggestion: Markdown label rows and name columns are replaced."""
+    """Checks that Markdown label rows and name columns are replaced."""
     store = TokenStore(private_dir=tmp_path / "priv")
     src = tmp_path / "in.md"
     dst = tmp_path / "out.md"
@@ -418,7 +416,6 @@ def test_markdown_table_rows_and_columns(tmp_path: Path) -> None:
     assert check_text_file(dst) == {}
 
 
-# Round 5 review regressions.
 
 
 @pytest.mark.parametrize(
@@ -429,7 +426,7 @@ def test_markdown_table_rows_and_columns(tmp_path: Path) -> None:
     ],
 )
 def test_compact_and_synonym_headers_are_personal(tmp_path: Path, key: str) -> None:
-    """Review 5: compact, upper-case, and synonym headers are personal columns and keys."""
+    """Checks that compact, upper-case, and synonym headers are personal columns and keys."""
     from cmr.deid.rules import classify_personal_field
 
     assert classify_personal_field(key) is not None
@@ -446,7 +443,7 @@ def test_compact_and_synonym_headers_are_personal(tmp_path: Path, key: str) -> N
 
 @pytest.mark.parametrize("key", ["SeriesName", "file_name", "studyid", "藥物名稱", "protocolName"])
 def test_technical_headers_stay_non_personal(key: str) -> None:
-    """Technical name and id headers are not personal columns."""
+    """Checks that technical name and id headers are not personal columns."""
     from cmr.deid.rules import classify_personal_field
 
     assert classify_personal_field(key) is None
@@ -462,7 +459,7 @@ def test_technical_headers_stay_non_personal(key: str) -> None:
     ],
 )
 def test_label_value_name_part_is_used(tmp_path: Path, text: str, name: str, kept: str) -> None:
-    """Review 5: the name ends at a space (CJK), a full stop, or a title."""
+    """Checks that the name ends at a space (CJK), a full stop, or a title."""
     store = TokenStore(private_dir=tmp_path / "priv")
     src = tmp_path / "in.txt"
     dst = tmp_path / "out.txt"
@@ -476,7 +473,7 @@ def test_label_value_name_part_is_used(tmp_path: Path, text: str, name: str, kep
 
 
 def test_technical_name_label_is_not_a_person(tmp_path: Path) -> None:
-    """Review 5 suggestion: "series name: SAX" is not a person name."""
+    """Checks that "series name: SAX" is not a person name."""
     store = TokenStore(private_dir=tmp_path / "priv")
     src = tmp_path / "in.txt"
     dst = tmp_path / "out.txt"
@@ -497,7 +494,7 @@ def test_technical_name_label_is_not_a_person(tmp_path: Path) -> None:
     ],
 )
 def test_review5_date_forms(tmp_path: Path, text: str, secret: str) -> None:
-    """Review 5: 號 as day mark, dotted Minguo, day-first dots, two-digit years."""
+    """Checks that the scrub replaces 號 as day mark, dotted Minguo, day-first dots, and two-digit years."""
     store = TokenStore(private_dir=tmp_path / "priv")
     src = tmp_path / "in.txt"
     dst = tmp_path / "out.txt"

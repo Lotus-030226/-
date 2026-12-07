@@ -1,4 +1,4 @@
-"""Tests for Addendum A (metrics), D (compare), E (export), F (analyze-groups), and CLI."""
+"""Tests metrics, compare, export, analyze-groups, and the CLI."""
 from __future__ import annotations
 
 import csv
@@ -25,7 +25,7 @@ from cmr.viz.figures import plot_group_bullseye_panel
 
 
 def test_volume_segmentation_metrics_precision_recall_and_empty_semantics() -> None:
-    """Verify precision/recall are computed and undefined ratios stay None."""
+    """Verifies that the code computes precision/recall and undefined ratios stay None."""
     gt = np.zeros((16, 16, 4), dtype=np.uint8)
     pred = np.zeros((16, 16, 4), dtype=np.uint8)
     gt[4:10, 4:10, 1:3] = 3  # LV
@@ -50,14 +50,14 @@ def test_volume_segmentation_metrics_precision_recall_and_empty_semantics() -> N
 
 
 def test_clinical_pearson_r_and_disease_bootstrap_ci() -> None:
-    """Verify Pearson r in clinical errors and bootstrap 95% CI + per-class F1 in disease eval."""
+    """Verifies Pearson r in clinical errors and bootstrap 95% CI + per-class F1 in disease eval."""
     gt = {f"p{i}": {"lv_ef_pct": 40.0 + 5.0 * i} for i in range(6)}
     pred = {f"p{i}": {"lv_ef_pct": 41.0 + 5.0 * i} for i in range(6)}
     pe = paired_metric_errors(gt, pred, ("lv_ef_pct",))
     assert pe["lv_ef_pct"]["pearson_r"] == pytest.approx(1.0, abs=1e-6)
     assert pe["lv_ef_pct"]["bias"] == pytest.approx(1.0)
 
-    # Disease evaluation with bootstrap 95% CI and per-class F1.
+    # Evaluates disease with bootstrap 95% CI and per-class F1.
     rows = []
     for idx, cls in enumerate(CLASSES):
         for rep in range(2):
@@ -76,7 +76,7 @@ def test_clinical_pearson_r_and_disease_bootstrap_ci() -> None:
     assert ev["macro_f1_ci95"] == [1.0, 1.0]
     assert all(ev["per_class_f1"][c] == pytest.approx(1.0) for c in CLASSES)
 
-    # Small-sample check (1 per class): resamples omit classes, yet perfect predictions must stay [1.0, 1.0].
+    # Checks a small sample (1 per class). Resamples omit classes, yet perfect predictions stay [1.0, 1.0].
     tiny_rows = [
         {
             "case_id": f"one_{cls}",
@@ -92,7 +92,7 @@ def test_clinical_pearson_r_and_disease_bootstrap_ci() -> None:
 
 
 def test_benjamini_hochberg_fdr_and_group_analysis(tmp_path: Path) -> None:
-    """Verify BH-FDR monotonicity, Mann-Whitney U group summary, and segment 17 N/A."""
+    """Verifies BH-FDR monotonicity, Mann-Whitney U group summary, and segment 17 N/A."""
     qvals = benjamini_hochberg_fdr([0.001, 0.04, None, 0.2])
     assert qvals[2] is None
     assert qvals[0] <= qvals[1] <= qvals[3]
@@ -245,7 +245,7 @@ def _write_synthetic_eval_dir(folder: Path, dice_offset: float, split: str = "te
 
 
 def test_compare_and_export_on_synthetic_eval_dirs(tmp_path: Path) -> None:
-    """Verify paired Wilcoxon comparison, split policy warning/strict, and full report export."""
+    """Verifies paired Wilcoxon comparison, split policy warning/strict, and full report export."""
     dir_a = _write_synthetic_eval_dir(tmp_path / "eval_a", dice_offset=0.0, split="testing")
     dir_b = _write_synthetic_eval_dir(tmp_path / "eval_b", dice_offset=0.03, split="testing")
 
@@ -291,7 +291,7 @@ def test_compare_and_export_on_synthetic_eval_dirs(tmp_path: Path) -> None:
 
 
 def test_cli_parser_supports_all_new_commands() -> None:
-    """Verify build_parser parses train --seeds/--register, tune, tracking, compare, export, analyze-groups."""
+    """Verifies build_parser parses train --seeds/--register, tune, tracking, compare, export, analyze-groups."""
     parser = build_parser()
 
     a1 = parser.parse_args(["train", "--seeds", "42", "43", "44", "--group", "g1"])
@@ -326,7 +326,7 @@ def test_cli_parser_supports_all_new_commands() -> None:
 
 
 def test_export_local_seed_runs_writes_seed_groups_csv(tmp_path: Path) -> None:
-    """Exporting local run folders with group_name in metrics.json produces seed_groups.csv."""
+    """Checks that an export of local run folders with group_name in metrics.json produces seed_groups.csv."""
     run_dirs: list[str] = []
     for seed, val_dice in ((42, 0.85), (43, 0.89)):
         rdir = tmp_path / f"ablation-seed{seed}"

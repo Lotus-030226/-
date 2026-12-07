@@ -71,7 +71,7 @@ def _safe_member(name: str) -> bool:
 
 
 def check_input(path: Path | str, limits: dict[str, Any]) -> dict[str, Any]:
-    """Check suffix, size, file count and safe paths. Raise DiagnoseInputError with a fixed code."""
+    """Checks suffix, size, file count and safe paths. Raises DiagnoseInputError with a fixed code."""
     p = Path(path)
     if not p.exists():
         raise DiagnoseInputError("INPUT_NOT_FOUND")
@@ -124,7 +124,7 @@ def check_input(path: Path | str, limits: dict[str, Any]) -> dict[str, Any]:
 
 
 class _StepLog:
-    """Record step name, status and seconds. Details hold fixed codes only."""
+    """Records step name, status and seconds. Details hold fixed codes only."""
 
     def __init__(self, on_step: Callable[[dict[str, Any]], None] | None = None) -> None:
         self.steps: list[dict[str, Any]] = []
@@ -157,7 +157,7 @@ class _StepLog:
 
 
 class _LccPredictor:
-    """Wrap a predictor and keep the largest 3D component of each class (ACDC path)."""
+    """Wraps a predictor and keeps the largest 3D component of each class (ACDC path)."""
 
     def __init__(self, base: Any) -> None:
         self._base = base
@@ -186,7 +186,7 @@ def _postprocess(analysis: CineAnalysis, ed_frame: int | None, es_frame: int | N
 
 def _make_qc_figures(dest: Path, ipath: Path, acdc: bool, analysis: CineAnalysis | None, case: dict[str, Any],
                      log: _StepLog) -> list[str]:
-    """Write volume_curve.png and montage_ed_es.png. Return the file names written. Never raise."""
+    """Writes volume_curve.png and montage_ed_es.png. Returns the file names written. Never raise."""
     try:
         cm = case.get("clinical_metrics") or {}
         bsa = (cm.get("bsa_m2") or {}).get("value")
@@ -271,7 +271,7 @@ def _write_json(path: Path, payload: Any) -> None:
 
 
 def quality_gate(case: dict[str, Any]) -> list[str]:
-    """Return the reasons why a case is not reliable. An empty list means the case may go to the LLM."""
+    """Returns the reasons why a case is not reliable. An empty list means the case may go to the LLM."""
     reasons: list[str] = []
     qc = case.get("qc") or {}
     meta = case.get("metadata") or {}
@@ -312,9 +312,9 @@ def _load_index(index_dir: Path, cfg: dict[str, Any], embedder: Any):
 def _retrieve(
     index: Any, case: dict[str, Any], top_k: int, min_score: float = 0.0, mode: str = "hybrid"
 ) -> tuple[list[Any], list[str], str, dict[str, Any]]:
-    """Return (passages, dropped ids, baseline query, trace).
+    """Returns (passages, dropped ids, baseline query, trace).
 
-    mode "dense" is the old single dense query with the cosine threshold. mode "hybrid" fuses the
+    mode "dense" uses one dense query with the cosine threshold. mode "hybrid" fuses the
     case-aware multi-query dense and BM25 lists by RRF (cmr.rag.retrieve); the RRF score is no cosine,
     so the min_score threshold does not apply there. The trace holds query tags and passage ids only.
     """
@@ -447,7 +447,7 @@ def run_diagnose(
     device: str | None = None,
     on_step: Callable[[dict[str, Any]], None] | None = None,
 ) -> dict[str, Any]:
-    """Run the whole chain and write all files under out_dir. Return the report dict.
+    """Runs the whole chain and writes all files under out_dir. Returns the report dict.
 
     on_step gets a copy of each step record (step, status, seconds, detail) when the step ends.
     """

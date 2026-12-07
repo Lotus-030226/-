@@ -23,7 +23,7 @@ def _boundary(mask: np.ndarray) -> np.ndarray:
 
 
 def slice_class_stats(gt: np.ndarray, pred: np.ndarray, cls: int) -> dict[str, Any] | None:
-    """Return error statistics of one class on one slice, or None if the class is absent in both masks."""
+    """Returns error statistics of one class on one slice, or None if the class is absent in both masks."""
     g, p = gt == cls, pred == cls
     if not g.any() and not p.any():
         return None
@@ -55,7 +55,7 @@ def slice_class_stats(gt: np.ndarray, pred: np.ndarray, cls: int) -> dict[str, A
 
 
 def classify_error(s: dict[str, Any]) -> str:
-    """Name the dominant error type of one class on one slice."""
+    """Names the dominant error type of one class on one slice."""
     if s["gt_px"] == 0:
         return "spurious (class absent in GT)"
     if s["pred_px"] == 0:
@@ -72,7 +72,7 @@ def classify_error(s: dict[str, Any]) -> str:
 
 
 def analyze_slices(images: np.ndarray, gts: np.ndarray, preds: np.ndarray, meta: list[dict[str, Any]]) -> pd.DataFrame:
-    """Return one row per slice and class with Dice and error statistics."""
+    """Returns one row per slice and class with Dice and error statistics."""
     rows: list[dict[str, Any]] = []
     for i, (gt, pred) in enumerate(zip(gts, preds)):
         for cls in CLASS_NAMES:
@@ -98,7 +98,7 @@ def slice_scores(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def summarize(df: pd.DataFrame, scores: pd.DataFrame, top: int) -> dict[str, Any]:
-    """Build the aggregate tables used in the report."""
+    """Builds the aggregate tables used in the report."""
     gt = df[df["gt_px"] > 0]
     worst = scores.head(top)
     return {
@@ -121,7 +121,7 @@ def summarize(df: pd.DataFrame, scores: pd.DataFrame, top: int) -> dict[str, Any
 
 
 def plot_worst(images: np.ndarray, gts: np.ndarray, preds: np.ndarray, scores: pd.DataFrame, out_dir: Path, per_page: int = 5) -> list[Path]:
-    """Save pages of GT / prediction / error-map triplets for the worst slices."""
+    """Saves pages of GT / prediction / error-map triplets for the worst slices."""
     import matplotlib
 
     matplotlib.use("Agg")
@@ -170,7 +170,7 @@ def plot_worst(images: np.ndarray, gts: np.ndarray, preds: np.ndarray, scores: p
 
 
 def run_error_analysis(checkpoint: Path, split_dir: Path, out_dir: Path, *, top: int = 20, device: str | None = None, batch_size: int = 32) -> dict[str, Any]:
-    """Predict a labeled slice split with float32, write tables, a summary and worst-slice figures."""
+    """Predicts a labeled slice split with float32, writes tables, a summary and worst-slice figures."""
     import torch
 
     from cmr.seg.model import load_checkpoint

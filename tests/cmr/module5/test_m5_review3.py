@@ -1,4 +1,4 @@
-"""Third review: numbers of a metric, range names as a verdict, example placeholders, unit-less numbers."""
+"""Tests the third review: numbers of a metric, range names as a verdict, example placeholders, unit-less numbers."""
 from __future__ import annotations
 
 import pytest
@@ -26,7 +26,7 @@ def checks(text, data):
     return failed_rules(run_checks(text, data, n_citations=4, passages=P))
 
 
-# --- 1. a number of a metric is never rescued by a passage ---------------------------------------------------------
+# --- 1. a passage never rescues a number of a metric ---------------------------------------------------------
 
 @pytest.mark.parametrize("value", ["40%", "４０％", "40 ％", "40.0%", "50%", "40 percent", "百分之 40"])
 def test_a_wrong_lvef_with_a_marker_fails_even_when_a_passage_has_the_number(fixture_input, value):

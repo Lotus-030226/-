@@ -1,4 +1,4 @@
-"""Full titles of the 12 guideline documents in the RAG corpus."""
+"""Lists the full titles of the 12 guideline documents in the RAG corpus."""
 from __future__ import annotations
 
 # Source: the first pages of the corpus PDFs (data/rag/corpus). The key is the doc_id of the index.
@@ -35,5 +35,5 @@ DOC_TITLES: dict[str, str] = {
 
 
 def full_title(doc_id: str) -> str:
-    """Return the full title of a guideline document. An unknown id returns the id itself."""
+    """Returns the full title of a guideline document. An unknown id returns the id itself."""
     return DOC_TITLES.get(str(doc_id), str(doc_id))
