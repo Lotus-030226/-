@@ -92,7 +92,7 @@ scripts/web.sh stop      # 停止
 
 1. 安裝 [uv](https://docs.astral.sh/uv/)（Python 3.12 以上），在專案根目錄執行上面的 `uv sync --extra web --extra rag --extra dicom`。
 2. 權重放進 `checkpoints/`（向專案負責人取得，或用 `cmr train`、`cmr fit-classifier` 自行訓練）：
-   - `unet2d-final-s43.pt`：分割模型（最終模型，ACDC 加 M&Ms，種子 43，來自 `outputs/runs/final-cand-s43/best.pt`）。
+   - `unet2d-final-s43.pt`：分割模型（最終模型，ACDC 加 M&Ms，種子 43）。
    - `disease-classifier.joblib`：疾病候選模型。它用 ACDC 訓練集 100 例的**標註遮罩**算出 11 個臨床特徵來訓練，不依賴任何 U-Net 權重，換 U-Net 不必重訓。沒有這個檔時，用 ACDC 自行建立：`uv run cmr fit-classifier`（輸出到 `checkpoints/`，不加 `--checkpoint` 就不需要 U-Net）。
    - U-Net 可以換成自己訓練的權重（同一個 2D U-Net 架構，`cmr train` 的輸出 `best.pt`）：放進 `checkpoints/`，把 `configs/default.yaml` 的 `infer.default_checkpoint` 改成該檔名。網頁與 `cmr diagnose` 都讀這個設定；每個病例的 `run_log.json` 會記下所用權重的 SHA-256 前 12 碼。
    - 兩個檔名都可在 `configs/default.yaml` 更改。

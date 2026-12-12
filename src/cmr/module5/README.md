@@ -1,7 +1,7 @@
 # Module 5 adapter
 
 `cmr.module5.generate(module5_input) -> dict` writes the conclusion and advice draft (report section 4.1).
-It follows the team spec `module5_input` schema "1", revision 6 (2026-12-03).
+It follows the `module5_input` schema "1", revision 6 (2026-12-03). The Interface section below records the spec.
 
 ## Use
 
@@ -20,10 +20,50 @@ The real-model script needs the local oMLX server. It calls the model once or tw
   Top 4 passages.
 
 Hybrid is the default since 2026-12-04. On the variants of 2026-12-04 (before the team answers, 17 valid inputs),
-hybrid gave 17 of 17 valid drafts in two consecutive full runs (logs `outputs/logs/m5v6_hybrid_it2*.txt`).
+hybrid gave 17 of 17 valid drafts in two consecutive full runs.
 The gain came from the prompt, not from looser checks: the case requirements now ask the model to describe
 guideline thresholds in words, to copy the unit of each metric, and not to use generic disease words.
 The checks and the team rules did not change. Use `retrieval="dense"` to get the old single-query mode.
+
+## Interface
+
+Report layout (SCMR 2022): 1 exam information, 2 method, 3 findings (3.1 LV, 3.2 RV, 3.3 AHA 17 segments),
+4 conclusion (4.1 module 5 text, 4.2 system summary), 5 disclaimer and sign-off.
+The report program makes all numbers and all high or low marks. Module 5 writes only the text of 4.1.
+
+Caller rules:
+- The caller invokes `generate` only when `module5_input["assessable"]` is true. Otherwise the report uses only 4.2.
+- An exception, an unknown `status`, or a failed result gives the report with 4.2 only plus the line "diagnosis advice (module 5) not produced: {note}".
+- The caller stores the result as `module5_output.json` and adds `disclaimer`, `schema_version`, `generated_at`.
+- The caller treats `text` as untrusted and escapes it before it goes into HTML.
+
+Input `module5_input` (schema_version "1"):
+- `assessable` (bool), `not_assessable_reasons` (list of str).
+- `blocked_keys` (list of metric keys), `blocked_reasons` (key to reason). Never quote a blocked metric. Write only "not assessed".
+- `patient`: `age`, `sex`, `height_cm`, `weight_kg`, `bsa`, `indication`, `history`, `bp` ("sys/dia"), `hr`. Unfilled values are null.
+- `metrics`: all metrics (max 18): `key`, `label`, `value`, `unit`, `ref_low`, `ref_high`, `status` (normal, high, low, na), `mark`, `ref_sex`, `source`.
+  The only source of quoted numbers. `status` na means no reference range, so state the value only.
+  Keys: `lv_edv`, `lv_edvi`, `lv_esv`, `lv_esvi`, `lv_sv`, `lv_svi`, `lvef`, `co`, `ci`, `myocardial_mass`, `mass_index`, `rv_edv`, `rv_edvi`, `rv_esv`, `rv_esvi`, `rv_sv`, `rv_svi`, `rvef`.
+- `findings`: metrics with status high or low. `abnormal_findings`: list of `{code, label}` from 6 rules
+  (`LV_DILATION`, `LV_SYS_DYSFUNCTION`, `RV_DILATION`, `RV_SYS_DYSFUNCTION`, `MYO_HYPERTROPHY`, `LOW_CARDIAC_OUTPUT`).
+- `system_conclusion`: the text of 4.2. The text of 4.1 must not contradict it.
+- `regional`: AHA 17 data or null. Wall thickness is described only; `thickness_verdict_enabled` is false.
+- `research_candidate`: `label`, `decision_status`, `top_candidate`, `candidate_ranking`, `research_scores`, `score_semantics`, `note`.
+  Say "research candidate" only. Never state a diagnosis.
+- `limitations` (9 rules, all go into the system prompt), `retrieval_query` (empty when not assessable).
+- No exam date, name, birth date or record number goes into the input.
+
+Output: `{status: done|skipped|failed, note, text, citations, model}` (plus `prompt` here).
+`text` is plain Chinese text, no Markdown, three parts: conclusion, suggested follow-up examinations, explanation (what the system did not assess).
+A failure returns `text` null, empty `citations`, and a `note`.
+
+System conclusion lines (report program, decided with the team 2026-12-04):
+- LVEF is always listed. LVEDV, LVESV and LV mass are listed only when high or low. Index values are not listed.
+- A line "system-flagged abnormal findings: A, B." appears only when findings exist.
+- "RV metrics not assessed" never appears in the system conclusion. A blocked RV gives a line that the QC failed and the metrics are not interpreted.
+- With the real model, the candidate line reads "needs doctor review (research candidate: X)", then the ranking line.
+  `insufficient_data`, `out_of_scope` and a failed classification each have their own fixed wording.
+- Indication and history are limited to 300 characters on the front end and the back end.
 
 ## Deviations from the spec
 
